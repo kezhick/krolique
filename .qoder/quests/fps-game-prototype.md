@@ -1,8 +1,8 @@
-# FPS Game Prototype Design Document
+# Dark Fantasy Game Prototype Design Document
 
 ## Overview
 
-A simple 2.5D first-person shooter game prototype built using Panda3D engine. The game features first-person perspective gameplay with 2.5D graphics (3D models with simplified depth or sprite-based elements), basic movement, shooting mechanics, and simple AI enemies.
+A dark fantasy 2.5D first-person adventure game prototype built using Panda3D engine. Set in a gothic medieval world filled with supernatural creatures, ancient magic, and mysterious dungeons. The player explores haunted environments, casts spells, wields medieval weapons, and battles dark creatures.
 
 ### Target Platform
 - Desktop (Windows, Linux, macOS)
@@ -10,11 +10,12 @@ A simple 2.5D first-person shooter game prototype built using Panda3D engine. Th
 - Python-based implementation
 
 ### Core Features
-- First-person camera and movement system
-- Basic shooting mechanics
-- Simple enemy AI
-- 2.5D level design with collision detection
-- Basic UI elements (health, ammo, crosshair)
+- First-person exploration and combat system
+- Magic spell casting system
+- Medieval weapons (sword, crossbow, staff)
+- Dark fantasy creatures and AI
+- Atmospheric 2.5D environments (dungeons, crypts, forests)
+- Gothic UI with health, mana, and spell indicators
 
 ## Architecture
 
@@ -49,11 +50,13 @@ graph TB
 |--------|---------------|--------------|
 | Camera System | First-person view, mouse look | Input Handler, Player Entity |
 | Movement System | Player locomotion, physics | Input Handler, Collision System |
-| Shooting System | Weapon mechanics, projectiles | Input Handler, Entity Manager |
-| AI System | Enemy behavior, pathfinding | Entity Manager, Player Entity |
+| Magic System | Spell casting, mana management | Input Handler, Entity Manager |
+| Combat System | Melee/ranged weapons, magic combat | Input Handler, Magic System |
+| Creature AI System | Dark fantasy enemy behavior | Entity Manager, Player Entity |
 | Collision System | Object interaction, hit detection | Panda3D Physics |
-| Audio System | Sound effects, ambient audio | Panda3D Audio |
-| UI System | HUD, menus, game interface | Panda3D GUI |
+| Atmosphere System | Lighting, fog, particle effects | Panda3D Rendering |
+| Audio System | Ambient sounds, creature noises | Panda3D Audio |
+| UI System | Gothic HUD, spell book, inventory | Panda3D GUI |
 
 ## Game Systems Design
 
@@ -85,63 +88,73 @@ flowchart LR
 | Mouse | Look Around | Rotate camera node |
 | Space | Jump (optional) | Apply upward force |
 
-### Shooting System
+### Magic & Combat System
 
-#### Weapon Mechanics
-- **Raycast Shooting**: Instant hit detection using collision rays
-- **Ammo Management**: Finite ammunition with reload mechanics
-- **Crosshair System**: Center screen targeting indicator
+#### Magic Spell System
+- **Spell Casting**: Gesture-based or hotkey spell activation
+- **Mana Management**: Finite magical energy with regeneration
+- **Spell Types**: Offensive (fireball, lightning), Defensive (shield, heal), Utility (light, teleport)
+
+#### Medieval Weapons
+- **Melee Combat**: Sword, dagger with swing mechanics
+- **Ranged Combat**: Crossbow with bolt physics
+- **Magic Staff**: Channel for enhanced spell casting
 
 ```mermaid
 sequenceDiagram
     participant P as Player
-    participant W as Weapon
+    participant M as Magic System
     participant C as Collision System
-    participant E as Enemy
+    participant E as Dark Creature
     
-    P->>W: Fire Input
-    W->>C: Cast Ray from Camera
-    C->>C: Check Ray Intersection
-    alt Hit Enemy
-        C->>E: Apply Damage
+    P->>M: Cast Spell Input
+    M->>M: Check Mana Cost
+    alt Sufficient Mana
+        M->>C: Create Spell Effect
+        C->>C: Check Target Area
+        C->>E: Apply Magical Damage
         E->>E: Update Health
-    else Hit Environment
-        C->>C: Create Impact Effect
+        M->>M: Consume Mana
+    else Insufficient Mana
+        M->>P: Display Error
     end
-    W->>W: Consume Ammo
 ```
 
-### Enemy AI System
+### Dark Creature AI System
 
-#### Basic AI Behavior
-- **State Machine**: Idle, Patrol, Chase, Attack states
-- **Line of Sight**: Detect player within range and angle
-- **Simple Pathfinding**: Direct movement toward player
+#### Fantasy Creature Behavior
+- **Creature Types**: Skeletons, ghouls, shadow wraiths, undead knights
+- **Advanced AI States**: Lurking, Stalking, Aggressive, Retreating, Summoning
+- **Special Abilities**: Teleportation, magic resistance, pack behavior
+- **Environmental Awareness**: Use darkness, ambush from shadows
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Idle
-    Idle --> Patrol : Timer expires
-    Patrol --> Chase : Player spotted
-    Chase --> Attack : In range
-    Attack --> Chase : Player out of range
-    Chase --> Patrol : Lost player
-    Patrol --> Idle : Patrol complete
+    [*] --> Lurking
+    Lurking --> Stalking : Player nearby
+    Stalking --> Aggressive : Player in range
+    Aggressive --> Retreating : Low health
+    Aggressive --> Summoning : Boss creature
+    Retreating --> Lurking : Healed/Safe
+    Summoning --> Aggressive : Summon complete
+    Stalking --> Lurking : Player lost
 ```
 
-### Level Design (2.5D)
+### Dark Fantasy Level Design (2.5D)
 
-#### Environment Structure
-- **Grid-Based Layout**: Rooms and corridors on a grid system
-- **Height Variations**: Multiple floor levels for 2.5D effect
-- **Simplified Geometry**: Basic shapes for walls, floors, platforms
+#### Gothic Environment Structure
+- **Dungeon Layout**: Interconnected chambers, crypts, and corridors
+- **Atmospheric Heights**: Multi-level dungeons with staircases and balconies
+- **Gothic Architecture**: Stone walls, arched doorways, crumbling structures
 
 | Element | Description | Implementation |
 |---------|-------------|----------------|
-| Walls | Solid barriers | Static collision meshes |
-| Floors | Walkable surfaces | Ground plane with collision |
-| Platforms | Elevated areas | Raised collision surfaces |
-| Doors | Interactive barriers | Trigger-based state changes |
+| Stone Walls | Ancient dungeon barriers | Weathered stone textures with collision |
+| Crypt Floors | Dark stone surfaces | Textured ground with ambient shadows |
+| Stairs & Platforms | Multi-level access | Stone steps with medieval styling |
+| Iron Doors | Heavy medieval barriers | Animated doors with creaking sounds |
+| Altar Rooms | Ritual chambers | Special lighting and particle effects |
+| Torch Holders | Dynamic lighting sources | Flickering flame animations |
 
 ### Collision Detection
 
@@ -162,29 +175,32 @@ graph LR
 
 ## User Interface Architecture
 
-### HUD Elements
-- **Health Bar**: Visual health indicator
-- **Ammo Counter**: Current/total ammunition display
-- **Crosshair**: Center screen targeting reticle
-- **Minimap** (optional): Simple 2D overhead view
+### Gothic HUD Elements
+- **Health Orb**: Red crystal showing life force
+- **Mana Orb**: Blue crystal showing magical energy
+- **Spell Indicators**: Active spell icons with cooldown timers
+- **Weapon Status**: Current weapon and condition
+- **Minimap**: Parchment-style dungeon map
 
 ### Menu System
-- **Main Menu**: Start game, options, quit
-- **Pause Menu**: Resume, settings, main menu
-- **Game Over Screen**: Restart, main menu
+- **Main Menu**: Gothic-styled with stone textures
+- **Spell Book**: Magic system interface
+- **Inventory**: Equipment and item management
+- **Death Screen**: Dark atmospheric game over
 
 | UI Element | Position | Visibility |
 |------------|----------|------------|
-| Health Bar | Bottom Left | Always visible |
-| Ammo Counter | Bottom Right | Always visible |
-| Crosshair | Screen Center | Always visible |
-| Pause Menu | Screen Center | On pause only |
+| Health Orb | Bottom Left | Always visible |
+| Mana Orb | Bottom Left | Always visible |
+| Spell Icons | Bottom Center | When spells equipped |
+| Weapon Info | Bottom Right | Always visible |
+| Spell Book | Screen Center | On hotkey press |
 
 ## Technical Implementation
 
 ### File Structure
 ```
-fps_game/
+dark_fantasy_game/
 ├── main.py              # Application entry point
 ├── game/
 │   ├── __init__.py
@@ -193,23 +209,39 @@ fps_game/
 │   │   ├── __init__.py
 │   │   ├── controller.py
 │   │   └── camera.py
-│   ├── enemies/
+│   ├── creatures/
 │   │   ├── __init__.py
-│   │   └── ai.py
-│   ├── weapons/
+│   │   ├── ai.py
+│   │   └── types.py     # Skeleton, ghoul, wraith classes
+│   ├── magic/
 │   │   ├── __init__.py
-│   │   └── shooting.py
+│   │   ├── spells.py
+│   │   └── effects.py
+│   ├── combat/
+│   │   ├── __init__.py
+│   │   ├── weapons.py
+│   │   └── damage.py
 │   ├── level/
 │   │   ├── __init__.py
-│   │   └── loader.py
+│   │   ├── dungeon.py
+│   │   └── atmosphere.py
 │   └── ui/
 │       ├── __init__.py
-│       └── hud.py
+│       ├── gothic_hud.py
+│       └── spellbook.py
 ├── assets/
 │   ├── models/
+│   │   ├── creatures/
+│   │   ├── weapons/
+│   │   └── environment/
 │   ├── textures/
+│   │   ├── gothic/
+│   │   └── particles/
 │   ├── sounds/
-│   └── levels/
+│   │   ├── ambient/
+│   │   ├── creatures/
+│   │   └── magic/
+│   └── dungeons/
 └── requirements.txt
 ```
 
@@ -218,11 +250,13 @@ fps_game/
 | Class | Purpose | Key Methods |
 |-------|---------|-------------|
 | GameApplication | Main application loop | `run()`, `update()`, `cleanup()` |
-| PlayerController | Player input and movement | `handleInput()`, `move()`, `shoot()` |
+| PlayerController | Player input and movement | `handleInput()`, `move()`, `castSpell()` |
 | FirstPersonCamera | Camera management | `updateRotation()`, `attachToPlayer()` |
-| EnemyAI | AI behavior logic | `update()`, `findPlayer()`, `moveToTarget()` |
-| WeaponSystem | Shooting mechanics | `fire()`, `reload()`, `checkHit()` |
-| LevelManager | Scene and collision setup | `loadLevel()`, `setupCollision()` |
+| CreatureAI | Dark fantasy AI behavior | `update()`, `stalk()`, `ambush()`, `retreat()` |
+| MagicSystem | Spell casting mechanics | `castSpell()`, `manageMana()`, `createEffect()` |
+| CombatSystem | Melee and magical combat | `meleeAttack()`, `applyDamage()`, `checkResistance()` |
+| DungeonManager | Gothic level management | `loadDungeon()`, `setupAtmosphere()`, `manageLighting()` |
+| AtmosphereSystem | Mood and lighting | `updateFog()`, `flickerTorches()`, `playAmbient()` |
 
 ### Physics Integration
 - **Character Controller**: Capsule-based player collision
@@ -233,46 +267,55 @@ fps_game/
 ## Audio System
 
 ### Sound Categories
-- **Weapon Sounds**: Gunshots, reload, empty magazine
-- **Footsteps**: Player movement audio feedback
-- **Enemy Sounds**: AI vocalizations, movement
-- **Ambient Audio**: Background atmosphere
+- **Magic Sounds**: Spell casting, magical impacts, mana regeneration
+- **Combat Audio**: Sword clashes, crossbow shots, creature roars
+- **Footsteps**: Echoing steps on stone floors
+- **Creature Sounds**: Growls, howls, supernatural whispers
+- **Ambient Audio**: Wind through ruins, dripping water, distant thunder
+- **Interactive Audio**: Door creaks, torch ignition, chest opening
 
 ### Audio Implementation
-- **3D Spatial Audio**: Positioned sounds in game world
-- **Audio Mixing**: Separate volume controls for different categories
-- **Dynamic Range**: Distance-based volume attenuation
+- **3D Spatial Audio**: Positioned sounds create immersive dungeon atmosphere
+- **Audio Mixing**: Separate volume controls for magic, combat, ambient
+- **Dynamic Range**: Distance-based attenuation with echo effects
+- **Atmospheric Layering**: Multiple ambient tracks for depth
 
 ## Testing Strategy
 
 ### Unit Testing
 - **Player Movement**: Verify movement calculations
-- **Collision Detection**: Test ray casting accuracy
-- **AI Behavior**: Validate state machine transitions
-- **Weapon Mechanics**: Check damage calculations
+- **Collision Detection**: Test magic ray casting and melee range
+- **Creature AI**: Validate dark fantasy behavior states
+- **Magic System**: Check spell effects and mana costs
+- **Combat Mechanics**: Verify damage calculations and resistances
 
 ### Integration Testing
-- **Game Loop**: Full gameplay cycle testing
-- **Asset Loading**: Verify all resources load correctly
-- **Performance**: Frame rate and memory usage
-- **Input Response**: Control responsiveness testing
+- **Game Loop**: Full dark fantasy gameplay cycle
+- **Asset Loading**: Verify all gothic assets load correctly
+- **Atmosphere System**: Test lighting and particle effects
+- **Audio Integration**: Verify 3D spatial audio works correctly
+- **Performance**: Frame rate with complex particle effects
 
 ### Testing Framework
 ```python
 # Example test structure
 class TestPlayerMovement(unittest.TestCase):
-    def test_forward_movement(self):
-        # Test player moves forward correctly
+    def test_dungeon_navigation(self):
+        # Test player moves through dungeon correctly
         
-    def test_collision_response(self):
-        # Test player stops at walls
+    def test_stair_climbing(self):
+        # Test multi-level movement
         
-class TestWeaponSystem(unittest.TestCase):
-    def test_raycast_hit_detection(self):
-        # Test shooting accuracy
+class TestMagicSystem(unittest.TestCase):
+    def test_spell_casting(self):
+        # Test spell effect creation
         
-    def test_ammo_management(self):
-        # Test ammunition tracking
+    def test_mana_management(self):
+        # Test mana consumption and regeneration
+        
+class TestCreatureAI(unittest.TestCase):
+    def test_stalking_behavior(self):
+        # Test creature stealth mechanics
 ```
 
 ## Performance Considerations
