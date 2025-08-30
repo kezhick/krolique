@@ -1,0 +1,4 @@
+game_saved
+health:100
+mana:97.49994100000002
+timestamp:1756570800.5159962

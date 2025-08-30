@@ -18,19 +18,24 @@ def main():
     try:
         print("=== Dark Fantasy Game ===")
         print("Initializing dark gothic realm...")
-        
+
         # Create and run the game application
         game = DarkFantasyGame()
         game.run()
-        
+
     except KeyboardInterrupt:
         print("\nGame interrupted by user")
+        return 0
+    except ImportError as e:
+        print(f"Import error: {e}")
+        print("Make sure Panda3D is properly installed.")
+        return 1
     except Exception as e:
         print(f"Fatal error: {e}")
         import traceback
         traceback.print_exc()
         return 1
-    
+
     return 0
 
 if __name__ == "__main__":

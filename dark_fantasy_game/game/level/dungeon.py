@@ -216,18 +216,25 @@ class DungeonManager(DirectObject.DirectObject):
         else:
             floor_node.setColor(0.3, 0.25, 0.2, 1)  # Dark stone color fallback
 
-        # Create collision geometry - position it at the top of the floor
-        collision_solid = CollisionBox(Point3(0, 0, thickness/2), width/2, length/2, thickness/2)
+        # Create collision geometry - position it at the ACTUAL floor surface
+        # The floor visual is at position.z, so collision should be there too
+        collision_solid = CollisionBox(
+            Point3(0, 0, 0),  # Center the collision box at the floor surface
+            width/2,
+            length/2,
+            thickness/2
+        )
         collision_node = CollisionNode('floor')
         collision_node.addSolid(collision_solid)
-        collision_node.setIntoCollideMask(BitMask32.bit(0))  # Ground collision mask
+        collision_node.setIntoCollideMask(BitMask32.bit(1))  # Ground collision mask
 
-        collision_np = floor_node.attachNewNode(collision_node)
+        # Create collision node at render level with same position as floor
+        collision_np = self.render.attachNewNode(collision_node)
+        collision_np.setPos(position)  # Same position as floor visual
         self.collision_nodes.append(collision_np)
 
-        # Collision nodes are automatically found by traverser when traversing scene
-        print(f"DEBUG: Floor collision node created and attached to scene")
-
+        print(f"DEBUG: Floor collision created at world position: {position}")
+        print(f"DEBUG: Floor collision surface should be at Z: {position.z}")
         print(f"DEBUG: Floor collision node created with into_mask={collision_node.getIntoCollideMask()}")
 
         self.level_geometry.append(floor_node)
@@ -364,8 +371,10 @@ class DungeonManager(DirectObject.DirectObject):
         
     def get_spawn_position(self):
         """Get a safe spawn position for the player"""
-        # Return center of the main chamber
-        return Point3(0, 0, self.floor_thickness + 0.1)  # Just above the floor
+        # Return center of the main chamber with proper height for player collision sphere
+        # Player collision sphere is at height 1.0 with radius 0.15, so we need at least 1.15 height
+        spawn_height = self.floor_thickness + 1.2  # Floor + player height + safety margin
+        return Point3(0, 0, spawn_height)
         
     def get_dungeon_bounds(self):
         """Get the bounds of the current dungeon"""

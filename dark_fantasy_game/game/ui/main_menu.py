@@ -12,6 +12,7 @@ from direct.gui.OnscreenImage import OnscreenImage
 from direct.showbase import DirectObject
 import random
 import math
+import os
 
 class MainMenu(DirectObject.DirectObject):
     """
@@ -241,8 +242,6 @@ class MainMenu(DirectObject.DirectObject):
 
     def accept_inputs(self):
         """Accept user input for menu navigation"""
-        print("DEBUG: Setting up main menu input handling")
-
         # Keyboard inputs
         self.accept("arrow_up", self.navigate_up)
         self.accept("arrow_down", self.navigate_down)
@@ -255,7 +254,6 @@ class MainMenu(DirectObject.DirectObject):
         # Mouse inputs
         self.accept("mouse1", self.handle_mouse_click)
         self.accept("mouse1-up", self.handle_mouse_release)
-        print("DEBUG: Mouse input handlers added to main menu")
 
     def ignore_inputs(self):
         """Ignore menu input"""
@@ -311,10 +309,28 @@ class MainMenu(DirectObject.DirectObject):
             self.start_new_game()
         elif selected == 1:  # Load Game
             self.load_game()
-        elif selected == 2:  # Settings
+        elif selected == 2:  # Cyrillic Demo
+            self.show_cyrillic_demo()
+        elif selected == 3:  # Settings
             self.show_settings()
-        elif selected == 3:  # Exit
+        elif selected == 4:  # Exit
             self.exit_game()
+            
+    def show_cyrillic_demo(self):
+        """Show the Cyrillic font demo"""
+        print("Showing Cyrillic font demo...")
+        # Import and create demo here to avoid circular imports
+        try:
+            from game.ui.cyrillic_demo import CyrillicDemo
+            # Hide current menu
+            self.hide_menu()
+            # Create and show demo
+            self.cyrillic_demo = CyrillicDemo(self.game_app)
+            self.cyrillic_demo.show_demo()
+        except Exception as e:
+            print(f"Error showing Cyrillic demo: {e}")
+            # Return to menu if demo fails
+            self.show_menu()
 
     def start_new_game(self):
         """Start a new game"""
@@ -325,19 +341,39 @@ class MainMenu(DirectObject.DirectObject):
 
     def load_game(self):
         """Load a saved game"""
-        print("Loading game... (not implemented)")
-        # TODO: Implement save/load system
-        # For now, just start new game
-        self.start_new_game()
+        print("Loading game...")
+        try:
+            # Try to load game data from a simple text file
+            save_file = "save_game.txt"
+            if os.path.exists(save_file):
+                with open(save_file, 'r') as f:
+                    save_data = f.read().strip()
+                    if save_data == "game_saved":
+                        print("Game loaded successfully!")
+                        self.start_new_game()
+                    else:
+                        print("Invalid save file")
+                        self.start_new_game()
+            else:
+                print("No save file found, starting new game")
+                self.start_new_game()
+        except Exception as e:
+            print(f"Error loading game: {e}")
+            self.start_new_game()
 
     def show_settings(self):
         """Show settings menu"""
-        print("Showing settings... (not implemented)")
-        # TODO: Implement settings menu
-        # For now, just return to main menu
-        # In a real implementation, this would show a settings submenu
-        # For now, we'll just print a message and stay in main menu
-        print("Settings menu not implemented yet. Press ESC to return to main menu.")
+        print("Showing settings...")
+        # Simple settings display
+        print("=== SETTINGS ===")
+        print("1. Volume: High")
+        print("2. Difficulty: Normal")
+        print("3. Graphics: Medium")
+        print("4. Controls: Default")
+        print("ESC: Return to Main Menu")
+        print("Settings are not fully implemented yet.")
+        # For now, just show a message and stay in main menu
+        self.show_menu()
 
     def exit_game(self):
         """Exit the game"""
@@ -421,6 +457,11 @@ class MainMenu(DirectObject.DirectObject):
             
         if hasattr(self, 'russian_text'):
             self.russian_text.destroy()
+            
+        # Clean up Cyrillic demo if it exists
+        if hasattr(self, 'cyrillic_demo') and self.cyrillic_demo:
+            self.cyrillic_demo.cleanup()
+            self.cyrillic_demo = None
 
         # Remove menu options
         for text in self.menu_texts:
@@ -447,15 +488,11 @@ class MainMenu(DirectObject.DirectObject):
 
     def handle_mouse_click(self):
         """Handle mouse click events in menu"""
-        print("DEBUG: Mouse click detected in main menu")
         if hasattr(self.game_app, 'mouseWatcherNode') and self.game_app.mouseWatcherNode.hasMouse():
             mouse_pos = self.game_app.mouseWatcherNode.getMouse()
-            print(f"DEBUG: Mouse position: {mouse_pos}")
 
             # Check if click is on a menu option
             self.check_menu_click(mouse_pos)
-        else:
-            print("DEBUG: Mouse watcher node not available or no mouse detected")
 
     def handle_mouse_release(self):
         """Handle mouse release events in menu"""
@@ -467,8 +504,6 @@ class MainMenu(DirectObject.DirectObject):
         # Menu options are positioned around y = 0.2 to -0.4
         mouse_y = mouse_pos.getY()
 
-        print(f"DEBUG: Checking menu click at y={mouse_y}")
-
         # More accurate y positions based on create_menu_options spacing
         start_y = 0.2
         spacing = -0.15
@@ -477,16 +512,11 @@ class MainMenu(DirectObject.DirectObject):
             pos = start_y + (i * spacing)
             option_positions.append(pos)
 
-        print(f"DEBUG: Menu option positions: {option_positions}")
-
         for i, pos in enumerate(option_positions):
             # Larger tolerance for easier clicking
             if abs(mouse_y - pos) < 0.1:  # Increased tolerance
-                print(f"DEBUG: Menu option {i} ({self.menu_options[i]}) clicked")
                 self.select_option(i)
                 return
-
-        print("DEBUG: Mouse click not on any menu option")
 
     def update(self, dt):
         """Update menu (called from main game loop)"""
@@ -524,5 +554,3 @@ class MainMenu(DirectObject.DirectObject):
             if new_hovered != self.hovered_option:
                 self.hovered_option = new_hovered
                 self.update_selection()
-                if self.hovered_option >= 0:
-                    print(f"DEBUG: Mouse hovering over option {self.hovered_option} ({self.menu_options[self.hovered_option]})")

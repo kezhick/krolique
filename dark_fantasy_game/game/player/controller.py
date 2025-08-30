@@ -16,12 +16,14 @@ class PlayerController(DirectObject.DirectObject):
     Integrates with the first-person camera system for immersive gameplay.
     """
     
-    def __init__(self, camera_system, collision_traverser, render_node):
+    def __init__(self, camera_system, collision_traverser, render_node, magic_system=None, combat_system=None):
         DirectObject.DirectObject.__init__(self)
-        
+
         self.camera_system = camera_system
         self.collision_traverser = collision_traverser
         self.render = render_node
+        self.magic_system = magic_system
+        self.combat_system = combat_system
         
         # Player stats
         self.max_health = 100
@@ -62,8 +64,6 @@ class PlayerController(DirectObject.DirectObject):
         
     def setup_collision(self):
         """Setup collision detection for the player"""
-        print("DEBUG: Setting up player collision detection")
-
         # Create player collision node with smaller radius to prevent clipping
         self.collision_node = CollisionNode('player')
         self.collision_node.addSolid(CollisionSphere(0, 0, 1, 0.15))  # Reduced radius from 0.3 to 0.15
@@ -71,9 +71,8 @@ class PlayerController(DirectObject.DirectObject):
         self.collision_node_path.setPos(self.position)
 
         # Set collision mask - player body collision
-        self.collision_node.setFromCollideMask(BitMask32.bit(0))  # Player body layer
+        self.collision_node.setFromCollideMask(BitMask32.bit(0))  # Only walls, not floor
         self.collision_node.setIntoCollideMask(BitMask32.allOff())
-        print(f"DEBUG: Player collision node created with from_mask={self.collision_node.getFromCollideMask()}, into_mask={self.collision_node.getIntoCollideMask()}")
 
         # Create collision handler for pushing (prevents walking through walls)
         self.collision_handler_pusher = CollisionHandlerPusher()
@@ -85,14 +84,13 @@ class PlayerController(DirectObject.DirectObject):
             self.collision_node_path,
             self.collision_handler_pusher
         )
-        print("DEBUG: Player collision handler pusher added to traverser")
 
-        # Create ground detection sphere at the bottom of the player
-        self.ground_sphere = CollisionSphere(0, 0, -0.3, 0.1)  # Smaller, closer to player feet
-
-        self.ground_col_node = CollisionNode('ground_sphere')
-        self.ground_col_node.addSolid(self.ground_sphere)
-        self.ground_col_node.setFromCollideMask(BitMask32.bit(1))  # Player feet layer
+        # Create ground detection using a ray shooting downward
+        self.ground_ray = CollisionRay(0, 0, 0, 0, 0, -1)  # Ray pointing down
+        
+        self.ground_col_node = CollisionNode('ground_ray')
+        self.ground_col_node.addSolid(self.ground_ray)
+        self.ground_col_node.setFromCollideMask(BitMask32.bit(1))  # Only floors
         self.ground_col_node.setIntoCollideMask(BitMask32.allOff())
 
         self.ground_col_node_path = self.collision_node_path.attachNewNode(self.ground_col_node)
@@ -103,7 +101,10 @@ class PlayerController(DirectObject.DirectObject):
             self.ground_col_node_path,
             self.ground_handler
         )
-        print("DEBUG: Ground collision ray and handler set up")
+        
+        print(f"DEBUG: Player collision setup complete")
+        print(f"DEBUG: Player body mask: {self.collision_node.getFromCollideMask()}")
+        print(f"DEBUG: Ground ray mask: {self.ground_col_node.getFromCollideMask()}")
         
     def setup_input(self):
         """Setup input handling for player movement and actions"""
@@ -268,57 +269,99 @@ class PlayerController(DirectObject.DirectObject):
         self.mana = max(0, min(self.max_mana, self.mana))
         
     def check_ground_collision(self):
-        """Check if player is on the ground"""
+        """Check if player is on the ground using ray casting"""
         self.ground_handler.sortEntries()
 
-        print(f"DEBUG: Ground collision entries: {self.ground_handler.getNumEntries()}")
-        print(f"DEBUG: Player position: {self.position}")
-        print(f"DEBUG: Ground sphere center: {self.ground_sphere.getCenter()}")
-        print(f"DEBUG: Ground sphere radius: {self.ground_sphere.getRadius()}")
-
         if self.ground_handler.getNumEntries() > 0:
+            # Get the closest ground collision
             entry = self.ground_handler.getEntry(0)
             ground_height = entry.getSurfacePoint(self.render).z
+            
+            # Calculate distance to ground
+            distance_to_ground = self.position.z - ground_height
+            
+            print(f"DEBUG: Ground ray hit! Ground height: {ground_height}, Player Z: {self.position.z}, Distance: {distance_to_ground}")
 
-            print(f"DEBUG: Ground height detected: {ground_height}, player z: {self.position.z}")
-            print(f"DEBUG: Collision entry from: {entry.getFromNodePath()}, into: {entry.getIntoNodePath()}")
-
-            # Check if we're close enough to the ground with tighter tolerance
-            ground_tolerance = 0.05  # Tighter tolerance for ground detection
-            if abs(self.position.z - ground_height) < ground_tolerance:
+            # If we're close to the ground, snap to it
+            ground_tolerance = 1.5  # Allow for reasonable ground detection distance
+            if distance_to_ground <= ground_tolerance and distance_to_ground >= -0.1:
                 self.is_on_ground = True
-                # Smoothly adjust position to be on ground
-                self.position.z = ground_height + 0.01  # Slightly above ground to prevent sinking
-                # Update collision node position after ground adjustment
-                self.collision_node_path.setPos(self.position)
+                # Adjust position to be slightly above ground
+                target_height = ground_height + 1.0  # Player height adjustment
+                if abs(self.position.z - target_height) > 0.1:
+                    self.position.z = target_height
+                    self.collision_node_path.setPos(self.position)
+                print(f"DEBUG: Player grounded at Z: {self.position.z}")
             else:
                 self.is_on_ground = False
+                print(f"DEBUG: Player too far from ground (distance: {distance_to_ground})")
         else:
             self.is_on_ground = False
+            # Only print this occasionally to avoid spam
+            if hasattr(self, '_debug_counter'):
+                self._debug_counter += 1
+            else:
+                self._debug_counter = 0
+            
+            if self._debug_counter % 60 == 0:  # Print every 60 frames (about once per second)
+                print(f"DEBUG: No ground ray hits - Player Z: {self.position.z}")
             
     def cast_primary_spell(self):
         """Cast primary spell (left mouse button)"""
-        if self.mana >= 10:  # Basic spell cost
-            print("Casting primary spell...")
-            self.consume_mana(10)
-            # TODO: Implement spell casting through magic system
+        if self.magic_system:
+            success, message = self.magic_system.cast_spell(
+                0,  # Primary spell slot
+                self.position,
+                self.camera_system.get_forward_vector(),
+                self.mana,
+                self
+            )
+            if success:
+                self.consume_mana(self.magic_system.get_spell_info(0)['mana_cost'])
+                print(f"Primary spell: {message}")
+            else:
+                print(f"Primary spell failed: {message}")
+        else:
+            print("Magic system not available")
             
     def cast_secondary_spell(self):
         """Cast secondary spell (right mouse button)"""
-        if self.mana >= 15:  # Secondary spell cost
-            print("Casting secondary spell...")
-            self.consume_mana(15)
-            # TODO: Implement spell casting through magic system
+        if self.magic_system:
+            success, message = self.magic_system.cast_spell(
+                1,  # Secondary spell slot
+                self.position,
+                self.camera_system.get_forward_vector(),
+                self.mana,
+                self
+            )
+            if success:
+                self.consume_mana(self.magic_system.get_spell_info(1)['mana_cost'])
+                print(f"Secondary spell: {message}")
+            else:
+                print(f"Secondary spell failed: {message}")
+        else:
+            print("Magic system not available")
             
     def switch_weapon(self, weapon_index):
         """Switch to specified weapon"""
-        print(f"Switching to weapon {weapon_index}")
-        # TODO: Implement weapon switching through combat system
+        if self.combat_system:
+            weapon_names = ['sword', 'crossbow', 'staff']
+            if 0 <= weapon_index < len(weapon_names):
+                weapon_name = weapon_names[weapon_index]
+                success = self.combat_system.switch_weapon(weapon_name)
+                if success:
+                    print(f"Switched to {weapon_name}")
+                else:
+                    print(f"Failed to switch to {weapon_name}")
+            else:
+                print(f"Invalid weapon index: {weapon_index}")
+        else:
+            print("Combat system not available")
         
     def interact(self):
         """Interact with objects in the world"""
         print("Attempting to interact...")
-        # TODO: Implement interaction system
+        # Interaction system placeholder - could be expanded for chests, doors, NPCs
         
     def on_mouse_click(self):
         """Handle mouse click events"""
@@ -334,10 +377,14 @@ class PlayerController(DirectObject.DirectObject):
         self.health = max(0, self.health - damage)
         if self.health <= 0:
             self.on_death()
-            
+
     def heal(self, amount):
         """Heal player by specified amount"""
+        old_health = self.health
         self.health = min(self.max_health, self.health + amount)
+        healed = self.health - old_health
+        print(f"Player healed for {healed} health")
+        return healed
         
     def consume_mana(self, amount):
         """Consume mana for spell casting"""
@@ -352,7 +399,8 @@ class PlayerController(DirectObject.DirectObject):
         """Handle player death"""
         print("Player has died in the dark fantasy realm...")
         self.disable()
-        # TODO: Implement death screen and respawn
+        # Death screen and respawn could be implemented here
+        print("Game Over - Press ESC to exit")
         
     def get_position(self):
         """Get current player position"""
@@ -375,9 +423,9 @@ class PlayerController(DirectObject.DirectObject):
         """Cleanup player controller"""
         self.disable()
         self.ignoreAll()
-        
+
         # Remove collision nodes
-        if hasattr(self, 'collision_node_path'):
+        if self.collision_node_path:
             self.collision_node_path.removeNode()
-        if hasattr(self, 'ground_col_node_path'):
+        if self.ground_col_node_path:
             self.ground_col_node_path.removeNode()

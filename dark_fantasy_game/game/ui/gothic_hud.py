@@ -15,9 +15,13 @@ class GothicHUD(DirectObject.DirectObject):
     Displays health, mana, spell indicators, and weapon information in medieval style.
     """
     
-    def __init__(self):
+    def __init__(self, combat_system=None, magic_system=None):
         DirectObject.DirectObject.__init__(self)
-        
+
+        # System references
+        self.combat_system = combat_system
+        self.magic_system = magic_system
+
         # HUD state
         self.health = 100
         self.max_health = 100
@@ -251,10 +255,17 @@ class GothicHUD(DirectObject.DirectObject):
             
         self.mana_orb['frameColor'] = color
         
-    def update_weapon_info(self, weapon_name):
+    def update_weapon_info(self, weapon_name=None):
         """Update weapon information display"""
-        self.active_weapon = weapon_name
-        self.weapon_info.setText(weapon_name)
+        if weapon_name:
+            self.active_weapon = weapon_name
+        elif self.combat_system:
+            weapon = self.combat_system.get_active_weapon()
+            if weapon:
+                self.active_weapon = weapon.name
+
+        if self.weapon_info:
+            self.weapon_info.setText(self.active_weapon)
         
     def set_spell_active(self, spell_slot, active=True):
         """Set a spell slot as active or inactive"""
@@ -295,12 +306,30 @@ class GothicHUD(DirectObject.DirectObject):
             font=None
         )
         
-        # TODO: Animate the damage text fading out
-        # For now, just remove it after a short delay
-        def remove_damage_text():
-            damage_text.destroy()
-            
-        base.taskMgr.doMethodLater(1.0, lambda task: remove_damage_text(), "remove_damage_text")
+        # Animate the damage text fading out
+        def animate_damage_text():
+            # Simple fade out animation
+            alpha = damage_text.getColor()[-1]  # Get current alpha
+            if alpha > 0:
+                new_alpha = max(0, alpha - 0.05)  # Fade out gradually
+                current_color = damage_text.getColor()
+                damage_text.setColor(current_color[0], current_color[1], current_color[2], new_alpha)
+                return True  # Continue animation
+            else:
+                damage_text.destroy()
+                return False  # End animation
+
+        # Start the fade animation
+        try:
+            base.taskMgr.add(animate_damage_text, "animate_damage_text")
+        except:
+            # Fallback if task manager not available
+            def remove_damage_text():
+                damage_text.destroy()
+            try:
+                base.taskMgr.doMethodLater(1.0, lambda task: remove_damage_text(), "remove_damage_text")
+            except:
+                pass  # If even that fails, just leave the text
         
     def show_heal_indicator(self, heal_amount):
         """Show healing indicator"""
@@ -359,15 +388,49 @@ class GothicHUD(DirectObject.DirectObject):
                 else:
                     element.hide()
                     
+    def update_spell_info(self):
+        """Update spell information from magic system"""
+        if self.magic_system:
+            for i in range(len(self.spell_indicators)):
+                spell_info = self.magic_system.get_spell_info(i)
+                if spell_info:
+                    indicator = self.spell_indicators[i]
+                    indicator['active'] = spell_info['can_cast']
+                    if spell_info['can_cast']:
+                        # Bright purple for ready spell
+                        if indicator['frame']:
+                            indicator['frame']['frameColor'] = (0.4, 0.2, 0.6, 0.9)
+                        if indicator['number']:
+                            indicator['number']['fg'] = (1, 0.6, 1, 1)
+                            indicator['number'].setText(str(i + 1))
+                    else:
+                        # Dark purple for on cooldown
+                        if indicator['frame']:
+                            indicator['frame']['frameColor'] = (0.15, 0.1, 0.2, 0.6)
+                        if indicator['number']:
+                            indicator['number']['fg'] = (0.4, 0.2, 0.5, 1)
+                            cooldown = spell_info['cooldown_remaining']
+                            if cooldown > 0:
+                                indicator['number'].setText(f"{cooldown:.1f}")
+
     def update(self, dt):
         """Update HUD elements every frame"""
+        # Update weapon info
+        self.update_weapon_info()
+
+        # Update spell info
+        self.update_spell_info()
+
         # Update FPS display
-        fps = globalClock.getAverageFrameRate()
-        
+        try:
+            fps = globalClock.getAverageFrameRate()
+        except:
+            fps = 60.0
+
         # Get player position (would need reference to player controller)
         # For now, use placeholder
         position = Vec3(0, 0, 0)
-        
+
         self.update_debug_info(fps, position)
         
     def cleanup(self):

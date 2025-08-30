@@ -101,12 +101,14 @@ class CombatSystem(DirectObject.DirectObject):
     Supports medieval weapons for the dark fantasy setting.
     """
     
-    def __init__(self, render_node, collision_traverser, audio_system=None):
+    def __init__(self, render_node, collision_traverser, audio_system=None, creature_manager=None, player_controller=None):
         DirectObject.DirectObject.__init__(self)
-        
+
         self.render = render_node
         self.collision_traverser = collision_traverser
         self.audio_system = audio_system
+        self.creature_manager = creature_manager
+        self.player_controller = player_controller
         
         # Available weapons
         self.available_weapons = {
@@ -249,8 +251,15 @@ class CombatSystem(DirectObject.DirectObject):
         
         if hit_target:
             damage = self.calculate_damage(self.active_weapon.damage)
-            # TODO: Apply damage to hit target
-            return True, f"Hit for {damage} damage"
+            # Apply damage to nearest creature
+            if self.creature_manager and self.player_controller:
+                nearest_creature = self.creature_manager.get_nearest_creature(
+                    self.player_controller.get_position(), max_distance=3.0
+                )
+                if nearest_creature:
+                    actual_damage = nearest_creature.take_damage(damage)
+                    return True, f"Hit for {actual_damage} damage"
+            return True, f"Hit for {damage} damage (no target)"
         else:
             return True, "Missed"
             
@@ -263,7 +272,11 @@ class CombatSystem(DirectObject.DirectObject):
         # Create projectile
         projectile = self.create_projectile(position, direction, self.active_weapon)
         
-        # TODO: Add projectile to update system
+        # Store projectile for updating
+        if not hasattr(self, 'active_projectiles'):
+            self.active_projectiles = []
+        self.active_projectiles.append(projectile)
+
         return True, f"Fired {self.active_weapon.name}"
         
     def perform_magic_attack(self, position, direction):
@@ -433,8 +446,27 @@ class CombatSystem(DirectObject.DirectObject):
         """Update combat system"""
         self.time += dt
         
-        # Update any active projectiles
-        # TODO: Implement projectile movement and collision detection
+        # Update active projectiles
+        if hasattr(self, 'active_projectiles'):
+            projectiles_to_remove = []
+            for projectile in self.active_projectiles:
+                # Update projectile position
+                projectile['position'] += projectile['direction'] * projectile['speed'] * dt
+                projectile['distance_traveled'] += projectile['speed'] * dt
+
+                # Update visual position
+                if projectile['visual_node'] and not projectile['visual_node'].isEmpty():
+                    projectile['visual_node'].setPos(projectile['position'])
+
+                # Check if projectile should be removed
+                if projectile['distance_traveled'] >= projectile['max_distance']:
+                    projectiles_to_remove.append(projectile)
+
+            # Remove expired projectiles
+            for projectile in projectiles_to_remove:
+                if projectile['visual_node'] and not projectile['visual_node'].isEmpty():
+                    projectile['visual_node'].removeNode()
+                self.active_projectiles.remove(projectile)
         
     def cleanup(self):
         """Cleanup combat system"""

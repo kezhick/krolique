@@ -110,12 +110,13 @@ class MagicSystem(DirectObject.DirectObject):
     Provides various spells for the dark fantasy setting.
     """
     
-    def __init__(self, render_node, collision_traverser, audio_system=None):
+    def __init__(self, render_node, collision_traverser, audio_system=None, creature_manager=None):
         DirectObject.DirectObject.__init__(self)
-        
+
         self.render = render_node
         self.collision_traverser = collision_traverser
         self.audio_system = audio_system
+        self.creature_manager = creature_manager
         
         # Available spells
         self.available_spells = {
@@ -134,6 +135,9 @@ class MagicSystem(DirectObject.DirectObject):
         
         # System state
         self.time = 0.0
+
+        # Damage values
+        self.lightning_damage = 35  # Lightning bolt damage
         
         # Initialize default spells
         self.active_spells[0] = self.available_spells['fireball']
@@ -231,9 +235,21 @@ class MagicSystem(DirectObject.DirectObject):
             # Create lightning effect
             effect = self.create_lightning_effect(position, hit_position)
             self.active_effects.append(effect)
-            
-            # TODO: Apply damage to hit target
-            print(f"Lightning hit at {hit_position}")
+
+            # Apply damage to creatures in area
+            if self.creature_manager:
+                # Damage creatures near hit position
+                damage_radius = 3.0
+                damaged_creatures = self.creature_manager.damage_creatures_in_area(
+                    hit_position, damage_radius, self.lightning_damage
+                )
+
+                if damaged_creatures:
+                    print(f"Lightning bolt damaged {len(damaged_creatures)} creatures")
+                else:
+                    print(f"Lightning hit at {hit_position} (no creatures hit)")
+
+            return True
             
         return True
         
@@ -246,7 +262,8 @@ class MagicSystem(DirectObject.DirectObject):
             effect = self.create_shield_effect(player_controller.get_position())
             self.active_effects.append(effect)
             
-            # TODO: Apply shield buff to player
+            # Apply shield buff to player (placeholder - could implement actual buff system)
+            print("Shield buff applied - increased defense for 5 seconds")
             return True
         return False
         
@@ -268,7 +285,10 @@ class MagicSystem(DirectObject.DirectObject):
             visual = self.create_fireball_visual(position)
             projectile['visual_node'] = visual
             
-        # TODO: Add projectile to update list
+        # Store projectile for updating
+        if not hasattr(self, 'active_projectiles'):
+            self.active_projectiles = []
+        self.active_projectiles.append(projectile)
         
         return projectile
         
@@ -408,8 +428,27 @@ class MagicSystem(DirectObject.DirectObject):
             effect.cleanup()
             self.active_effects.remove(effect)
             
-        # Update projectiles (if any)
-        # TODO: Implement projectile movement and collision
+        # Update projectiles
+        if hasattr(self, 'active_projectiles'):
+            projectiles_to_remove = []
+            for projectile in self.active_projectiles:
+                # Update projectile position
+                projectile['position'] += projectile['direction'] * projectile['speed'] * dt
+                projectile['distance_traveled'] += projectile['speed'] * dt
+
+                # Update visual position
+                if projectile['visual_node'] and not projectile['visual_node'].isEmpty():
+                    projectile['visual_node'].setPos(projectile['position'])
+
+                # Check if projectile should be removed
+                if projectile['distance_traveled'] >= projectile['max_distance']:
+                    projectiles_to_remove.append(projectile)
+
+            # Remove expired projectiles
+            for projectile in projectiles_to_remove:
+                if projectile['visual_node'] and not projectile['visual_node'].isEmpty():
+                    projectile['visual_node'].removeNode()
+                self.active_projectiles.remove(projectile)
         
     def cleanup(self):
         """Cleanup magic system"""

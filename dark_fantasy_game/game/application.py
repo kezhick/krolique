@@ -10,10 +10,9 @@ from panda3d.core import (
     AmbientLight, DirectionalLight,
     Vec4, Vec3, CollisionTraverser,
     CollisionNode, CollisionSphere,
-    BitMask32, CardMaker, Fog
+    BitMask32, CardMaker, Fog, TextNode
 )
 from direct.gui.OnscreenText import OnscreenText
-from panda3d.core import WindowProperties, TextNode
 import sys
 import math
 
@@ -24,6 +23,8 @@ from level.dungeon import DungeonManager
 from level.atmosphere import AtmosphereSystem
 from ui.gothic_hud import GothicHUD
 from ui.main_menu import MainMenu
+from ui.cyrillic_demo import CyrillicDemo
+from ui.loading_screen import LoadingScreen
 from magic.spells import MagicSystem
 from combat.weapons import CombatSystem
 from creatures.ai import CreatureManager
@@ -46,7 +47,7 @@ class DarkFantasyGame(ShowBase):
         # Game state
         self.game_running = True
         self.debug_mode = False
-        self.game_state = "menu"  # "menu" or "playing"
+        self.game_state = "loading"  # "menu", "loading", or "playing"
         
         # Initialize core systems
         self.init_graphics()
@@ -78,7 +79,7 @@ class DarkFantasyGame(ShowBase):
         print("Initializing dark gothic graphics...")
         
         # Keep mouse enabled for our custom camera system
-        # self.disableMouse()  # Commented out to allow mouse input
+        # Mouse control is handled by the camera system
         
         # Set background color to dark
         self.setBackgroundColor(0.02, 0.02, 0.05, 1)  # Very dark blue
@@ -114,54 +115,58 @@ class DarkFantasyGame(ShowBase):
         
     def init_collision_system(self):
         """Initialize collision detection system"""
-        print("DEBUG: Initializing collision detection system")
-
         # Create collision traverser
         self.collision_traverser = CollisionTraverser()
         self.collision_traverser.setRespectPrevTransform(False)
 
         # Enable collision traverser
         base.cTrav = self.collision_traverser
-        print(f"DEBUG: Collision traverser created and assigned to base.cTrav: {base.cTrav}")
 
         # Enable collision debug visualization (for development)
         if self.debug_mode:
             self.collision_traverser.showCollisions(render)
-            print("DEBUG: Collision visualization enabled")
             
     def init_game_systems(self):
         """Initialize all game systems"""
         print("Initializing game systems...")
-        
-        # Initialize player systems
-        self.camera_system = FirstPersonCamera(self.camera, self.render)
-        self.player_controller = PlayerController(
-            self.camera_system, 
-            self.collision_traverser,
-            self.render
-        )
-        
-        # Initialize asset manager first
-        self.asset_manager = AssetManager(self.loader, self.render)
 
-        # Initialize level management with asset manager and collision traverser
-        self.dungeon_manager = DungeonManager(self.render, self.loader, self.asset_manager, self.collision_traverser)
-        self.atmosphere_system = AtmosphereSystem(self.render)
-        
-        # Initialize audio system first
-        self.audio_system = AudioSystem(self.render, self.loader)
-        
-        # Initialize combat and magic systems with audio
-        self.magic_system = MagicSystem(self.render, self.collision_traverser, self.audio_system)
-        self.combat_system = CombatSystem(self.render, self.collision_traverser, self.audio_system)
-        
-        # Initialize creature AI system with audio
-        self.creature_manager = CreatureManager(
-            self.render, 
-            self.collision_traverser,
-            self.player_controller,
-            self.audio_system
-        )
+        try:
+            # Initialize asset manager first
+            self.asset_manager = AssetManager(self.loader, self.render)
+
+            # Initialize audio system
+            self.audio_system = AudioSystem(self.render, self.loader)
+
+            # Initialize level management with asset manager and collision traverser
+            self.dungeon_manager = DungeonManager(self.render, self.loader, self.asset_manager, self.collision_traverser)
+            self.atmosphere_system = AtmosphereSystem(self.render)
+
+            # Initialize player systems first
+            self.camera_system = FirstPersonCamera(self.camera, self.render)
+            self.player_controller = PlayerController(
+                self.camera_system,
+                self.collision_traverser,
+                self.render
+            )
+
+            # Initialize creature AI system first (needed by magic and combat systems)
+            self.creature_manager = CreatureManager(
+                self.render,
+                self.collision_traverser,
+                self.player_controller,
+                self.audio_system
+            )
+
+            # Initialize combat and magic systems with audio and references
+            self.magic_system = MagicSystem(self.render, self.collision_traverser, self.audio_system, self.creature_manager)
+            self.combat_system = CombatSystem(self.render, self.collision_traverser, self.audio_system, self.creature_manager, self.player_controller)
+
+            # Update player controller with system references
+            self.player_controller.magic_system = self.magic_system
+            self.player_controller.combat_system = self.combat_system
+        except Exception as e:
+            print(f"Error initializing game systems: {e}")
+            raise
         
     def init_ui(self):
         """Initialize user interface systems"""
@@ -170,8 +175,11 @@ class DarkFantasyGame(ShowBase):
         # Initialize main menu
         self.main_menu = MainMenu(self)
 
+        # Initialize loading screen
+        self.loading_screen = LoadingScreen(self.render, self.loader)
+
         # Initialize HUD
-        self.hud = GothicHUD()
+        self.hud = GothicHUD(self.combat_system, self.magic_system)
 
         # Debug text (if debug mode enabled)
         if self.debug_mode:
@@ -209,14 +217,68 @@ class DarkFantasyGame(ShowBase):
             self.start_gameplay()
 
     def start_gameplay(self):
-        """Start the actual gameplay"""
+        """Start the actual gameplay with loading screen"""
         print("Entering the dark fantasy realm...")
 
-        # Load the initial dungeon level
-        self.dungeon_manager.load_dungeon("starter_crypt")
+        # Change to loading state
+        self.game_state = "loading"
+
+        # Show loading screen
+        self.loading_screen.show_loading_screen("GENERATING DUNGEON...")
 
         # Start the main game loop task
         self.taskMgr.add(self.game_loop_task, "main_game_loop")
+
+        # Start dungeon loading process
+        self.taskMgr.add(self.load_dungeon_task, "dungeon_loading")
+
+    def load_dungeon_task(self, task):
+        """Task to load dungeon with progress updates"""
+        # Load the initial dungeon level
+        self.dungeon_manager.load_dungeon("starter_crypt")
+
+        # Update loading progress
+        self.loading_screen.update_progress(1.0)
+
+        # Complete loading
+        self.finish_loading()
+
+        return task.done
+
+    def finish_loading(self):
+        """Complete the loading process and start gameplay"""
+        # Update loading progress to complete
+        self.loading_screen.update_progress(1.0)
+
+        # Hide loading screen after a brief delay
+        self.taskMgr.doMethodLater(1.0, self._complete_loading, "complete_loading")
+
+    def _complete_loading(self, task):
+        """Internal method to complete loading"""
+        # Hide loading screen
+        self.loading_screen.hide_loading_screen()
+
+        # Force collision traversal to ensure all collision geometry is processed
+        print("Processing collision geometry...")
+        self.collision_traverser.traverse(self.render)
+        
+        # Add delay task to spawn player after collision system is ready
+        self.taskMgr.doMethodLater(0.5, self._spawn_player, "spawn_player")
+
+        return task.done
+        
+    def _spawn_player(self, task):
+        """Spawn player after collision system is ready"""
+        # Set player to spawn position
+        if self.dungeon_manager and self.player_controller:
+            spawn_pos = self.dungeon_manager.get_spawn_position()
+            print(f"Setting player spawn position: {spawn_pos}")
+            
+            # Ensure collision traversal is complete before positioning
+            self.collision_traverser.traverse(self.render)
+            
+            self.player_controller.set_position(spawn_pos)
+            print(f"Player spawned at position: {spawn_pos}")
 
         # Enable game systems
         self.player_controller.enable()
@@ -228,50 +290,73 @@ class DarkFantasyGame(ShowBase):
 
         print("Game initialization complete. Use WASD to move, mouse to look around.")
         print("Press ESC to exit, F1 for debug mode, F11 for fullscreen.")
+
+        return task.done
         
     def game_loop_task(self, task):
         """Main game loop task that runs every frame"""
-        dt = globalClock.getDt()
+        try:
+            dt = globalClock.getDt()
 
-        if not self.game_running:
-            return task.done
+            if not self.game_running:
+                return task.done
 
-        # Perform collision detection
-        self.collision_traverser.traverse(self.render)
+            # Perform collision detection
+            self.collision_traverser.traverse(self.render)
 
-        # Update game systems based on current state
-        if self.game_state == "playing":
-            # Update all game systems
-            self.player_controller.update(dt)
-            self.magic_system.update(dt)
-            self.combat_system.update(dt)
-            self.creature_manager.update(dt)
-            self.atmosphere_system.update(dt)
-            self.hud.update(dt)
-        elif self.game_state == "menu":
-            # Update menu
-            if hasattr(self, 'main_menu'):
-                self.main_menu.update(dt)
+            # Update game systems based on current state
+            if self.game_state == "playing":
+                # Update all game systems
+                if self.player_controller:
+                    self.player_controller.update(dt)
+                if self.magic_system:
+                    self.magic_system.update(dt)
+                if self.combat_system:
+                    self.combat_system.update(dt)
+                if self.creature_manager:
+                    self.creature_manager.update(dt)
+                if self.atmosphere_system:
+                    self.atmosphere_system.update(dt)
+                if self.hud:
+                    self.hud.update(dt)
+                    # Update HUD with current weapon info
+                    if self.combat_system:
+                        weapon = self.combat_system.get_active_weapon()
+                        if weapon:
+                            self.hud.update_weapon_info(weapon.name)
+            elif self.game_state == "loading":
+                # Update loading screen
+                if self.loading_screen:
+                    self.loading_screen.update(dt)
+            elif self.game_state == "menu":
+                # Update menu
+                if self.main_menu:
+                    self.main_menu.update(dt)
 
-        # Audio system doesn't need regular updates for placeholder implementation
-        # In a real implementation, it would update 3D audio positions
+            # Audio system doesn't need regular updates for placeholder implementation
+            # In a real implementation, it would update 3D audio positions
 
-        # Update HUD with player stats
-        self.update_hud_data()
+            # Update HUD with player stats
+            self.update_hud_data()
 
-        return task.cont
+            return task.cont
+        except Exception as e:
+            print(f"Error in game loop: {e}")
+            # Continue running despite errors to prevent crashes
+            return task.cont
         
     def update_hud_data(self):
         """Update HUD with current game data"""
-        if hasattr(self, 'hud') and hasattr(self, 'player_controller'):
+        if self.hud and self.player_controller:
             # Update health and mana from player controller
             self.hud.update_health(self.player_controller.health)
             self.hud.update_mana(self.player_controller.mana)
-            
+
             # Update active weapon info
-            active_weapon = self.combat_system.get_active_weapon()
-            if active_weapon:
-                self.hud.update_weapon_info(active_weapon.name)
+            if self.combat_system:
+                active_weapon = self.combat_system.get_active_weapon()
+                if active_weapon:
+                    self.hud.update_weapon_info(active_weapon.name)
                 
     def toggle_debug(self):
         """Toggle debug mode"""
@@ -295,38 +380,60 @@ class DarkFantasyGame(ShowBase):
     def exit_game(self):
         """Exit the game gracefully"""
         print("Exiting the dark fantasy realm...")
+
+        # Save game state
+        self.save_game()
+
         self.game_running = False
 
         # Hide menu if active
-        if hasattr(self, 'main_menu') and self.main_menu.is_active:
+        if self.main_menu and self.main_menu.is_active:
             self.main_menu.hide_menu()
 
         # Cleanup systems if they exist
-        if hasattr(self, 'player_controller'):
+        if self.player_controller:
             self.player_controller.disable()
-        if hasattr(self, 'atmosphere_system'):
+        if self.atmosphere_system:
             self.atmosphere_system.stop_effects()
-        if hasattr(self, 'audio_system'):
+        if self.audio_system:
             self.audio_system.stop_ambient_sounds()
+        if self.loading_screen:
+            self.loading_screen.hide_loading_screen()
 
         # Exit application
         sys.exit(0)
+
+    def save_game(self):
+        """Save current game state"""
+        try:
+            save_file = "save_game.txt"
+            with open(save_file, 'w') as f:
+                f.write("game_saved\n")
+                if self.player_controller:
+                    f.write(f"health:{self.player_controller.health}\n")
+                    f.write(f"mana:{self.player_controller.mana}\n")
+                f.write("timestamp:" + str(__import__('time').time()) + "\n")
+            print("Game saved successfully!")
+        except Exception as e:
+            print(f"Error saving game: {e}")
         
     def cleanup(self):
         """Cleanup resources before shutting down"""
         print("Cleaning up dark fantasy resources...")
-        
+
         # Cleanup game systems
-        if hasattr(self, 'player_controller'):
+        if self.player_controller:
             self.player_controller.cleanup()
-        if hasattr(self, 'creature_manager'):
+        if self.creature_manager:
             self.creature_manager.cleanup()
-        if hasattr(self, 'atmosphere_system'):
+        if self.atmosphere_system:
             self.atmosphere_system.cleanup()
-        if hasattr(self, 'audio_system'):
+        if self.audio_system:
             self.audio_system.cleanup()
-        if hasattr(self, 'asset_manager'):
+        if self.asset_manager:
             self.asset_manager.cleanup()
-            
+        if self.loading_screen:
+            self.loading_screen.cleanup()
+
         # Call parent cleanup
         ShowBase.destroy(self)
