@@ -47,12 +47,12 @@ class MainMenu(DirectObject.DirectObject):
         # Mouse hover
         self.hovered_option = -1
 
-        # Settings
+        # Enhanced color scheme for pixel art feel
         self.title_scale = 0.15
         self.option_scale = 0.08
-        self.selected_color = Vec4(1, 0.8, 0.2, 1)  # Gold
-        self.normal_color = Vec4(0.8, 0.8, 0.8, 1)   # Light gray
-        self.shadow_color = Vec4(0.2, 0.1, 0.3, 1)   # Dark purple
+        self.selected_color = Vec4(1.0, 0.9, 0.3, 1)      # Bright golden yellow
+        self.normal_color = Vec4(0.85, 0.85, 0.9, 1)      # Light gray-blue
+        self.shadow_color = Vec4(0.1, 0.05, 0.2, 1)       # Dark purple shadow
 
     def show_menu(self):
         """Show the main menu"""
@@ -95,7 +95,7 @@ class MainMenu(DirectObject.DirectObject):
         self.ignore_inputs()
 
     def create_background(self):
-        """Create dark gothic background"""
+        """Create dark gothic background with procedural textures"""
         # Create a dark gradient background
         cm = CardMaker("menu_bg")
         cm.setFrame(-2, 2, -1.5, 1.5)
@@ -103,60 +103,96 @@ class MainMenu(DirectObject.DirectObject):
         self.background = self.game_app.render2d.attachNewNode(cm.generate())
         self.background.setPos(0, 0, 0)
 
-        # Apply dark gradient texture
-        if hasattr(self.game_app, 'asset_manager'):
-            # Try to use shadow texture as background
-            self.game_app.asset_manager.apply_texture_to_node(self.background, 'shadow')
+        # Apply gothic background texture if available
+        if hasattr(self.game_app, 'asset_manager') and 'gothic_background' in self.game_app.asset_manager.textures:
+            self.background.setTexture(self.game_app.asset_manager.textures['gothic_background'])
+            print("Applied gothic background texture")
         else:
-            self.background.setColor(0.05, 0.02, 0.08, 1)  # Very dark purple
+            self.background.setColor(0.05, 0.02, 0.08, 1)  # Very dark purple fallback
+            
+        # Add gothic panel overlay for menu area
+        panel_cm = CardMaker("menu_panel")
+        panel_cm.setFrame(-1.5, 1.5, -1.2, 1.2)
+        
+        self.menu_panel = self.game_app.render2d.attachNewNode(panel_cm.generate())
+        self.menu_panel.setPos(0, 0.01, 0)  # Slightly in front
+        
+        if hasattr(self.game_app, 'asset_manager') and 'gothic_panel' in self.game_app.asset_manager.textures:
+            self.menu_panel.setTexture(self.game_app.asset_manager.textures['gothic_panel'])
+            print("Applied gothic panel texture")
+        else:
+            self.menu_panel.setColor(0.15, 0.12, 0.18, 0.8)  # Semi-transparent panel
 
     def create_title(self):
-        """Create the game title"""
+        """Create the game title with pixel art styling"""
+        # Enhanced title with pixel art feel
         self.title_text = OnscreenText(
             text="DARK FANTASY",
             pos=(0, 0.6),
             scale=self.title_scale,
             fg=self.selected_color,
             align=TextNode.ACenter,
-            font=None,
-            shadow=(0.1, 0.05, 0.15, 1)
+            font=None,  # Use default but styled
+            shadow=(0.02, 0.02, 0.05, 1),  # Sharper shadow for pixel effect
+            shadowOffset=(0.003, 0.003)
         )
+        
+        # Apply pixel art color and styling if asset manager available
+        if hasattr(self.game_app, 'asset_manager'):
+            # Enhanced golden color for pixel art feel
+            pixel_color = (1.0, 0.9, 0.3, 1.0)  # Bright golden yellow
+            self.title_text.setColor(*pixel_color)
 
-        # Add subtitle
+        # Add subtitle with pixel styling
         self.subtitle_text = OnscreenText(
             text="The Gothic Realm",
             pos=(0, 0.45),
             scale=self.option_scale * 0.8,
-            fg=self.normal_color,
+            fg=(0.9, 0.9, 1.0, 1.0),  # Light blue-white for pixel contrast
             align=TextNode.ACenter,
-            shadow=(0.05, 0.02, 0.08, 1)
+            shadow=(0.02, 0.02, 0.05, 1),
+            shadowOffset=(0.002, 0.002)
         )
 
     def create_menu_options(self):
-        """Create menu option texts"""
+        """Create menu option texts with pixel art styling"""
         start_y = 0.2
         spacing = -0.15
 
+        # Enhanced pixel art colors
+        pixel_normal_color = (0.85, 0.85, 0.9, 1.0)   # Light gray-blue
+        pixel_selected_color = (1.0, 0.9, 0.3, 1.0)   # Bright golden
+        pixel_shadow_color = (0.1, 0.05, 0.2, 1.0)    # Dark purple shadow
+
         for i, option in enumerate(self.menu_options):
             y_pos = start_y + (i * spacing)
+            
+            # Determine colors based on selection
+            text_color = pixel_selected_color if i == self.selected_option else pixel_normal_color
 
             menu_text = OnscreenText(
                 text=option,
                 pos=(0, y_pos),
                 scale=self.option_scale,
-                fg=self.normal_color if i != self.selected_option else self.selected_color,
+                fg=text_color,
                 align=TextNode.ACenter,
-                shadow=(0.05, 0.02, 0.08, 1)
+                shadow=pixel_shadow_color,
+                shadowOffset=(0.002, 0.002)  # Sharper shadow for pixel effect
             )
+            
+            # Apply pixel art styling if asset manager available
+            if hasattr(self.game_app, 'asset_manager'):
+                # Additional pixel art styling could go here
+                pass
 
             self.menu_texts.append(menu_text)
 
     def create_particles(self):
-        """Create atmospheric particles for gothic atmosphere"""
-        for i in range(20):
+        """Create atmospheric particles for gothic atmosphere with enhanced visuals"""
+        for i in range(30):  # Increased particle count
             # Create particle
             cm = CardMaker(f"particle_{i}")
-            cm.setFrame(-0.01, 0.01, -0.01, 0.01)
+            cm.setFrame(-0.015, 0.015, -0.015, 0.015)  # Slightly larger particles
 
             particle = self.game_app.render2d.attachNewNode(cm.generate())
 
@@ -165,18 +201,30 @@ class MainMenu(DirectObject.DirectObject):
             y = random.uniform(-1.2, 1.2)
             particle.setPos(x, 0, y)
 
-            # Random color (subtle purple/blue particles)
-            r = random.uniform(0.3, 0.6)
-            g = random.uniform(0.1, 0.4)
-            b = random.uniform(0.5, 0.9)
-            particle.setColor(r, g, b, random.uniform(0.1, 0.3))
+            # Enhanced particle colors (gothic mystical theme)
+            color_types = [
+                (0.5, 0.2, 0.8, random.uniform(0.1, 0.4)),  # Purple mystical
+                (0.2, 0.4, 0.9, random.uniform(0.1, 0.3)),  # Blue ethereal
+                (0.8, 0.6, 0.2, random.uniform(0.05, 0.2)), # Golden magical
+                (0.3, 0.7, 0.4, random.uniform(0.1, 0.25))  # Green arcane
+            ]
+            
+            color = random.choice(color_types)
+            particle.setColor(*color)
+            
+            # Apply particle texture if available
+            if hasattr(self.game_app, 'asset_manager'):
+                if 'magic_glow' in self.game_app.asset_manager.textures:
+                    particle.setTexture(self.game_app.asset_manager.textures['magic_glow'])
 
-            # Store particle with animation data
+            # Store particle with enhanced animation data
             self.particles.append({
                 'node': particle,
-                'speed': random.uniform(0.5, 2.0),
-                'amplitude': random.uniform(0.02, 0.08),
-                'phase': random.uniform(0, 2 * math.pi)
+                'speed': random.uniform(0.3, 1.5),
+                'amplitude': random.uniform(0.02, 0.12),
+                'phase': random.uniform(0, 2 * math.pi),
+                'pulse_speed': random.uniform(0.8, 2.0),
+                'color_type': color
             })
 
     def accept_inputs(self):
@@ -218,13 +266,24 @@ class MainMenu(DirectObject.DirectObject):
         self.update_selection()
 
     def update_selection(self):
-        """Update visual selection of menu options"""
+        """Update visual selection of menu options with pixel art styling"""
+        # Enhanced pixel art colors
+        pixel_normal_color = Vec4(0.85, 0.85, 0.9, 1.0)   # Light gray-blue
+        pixel_selected_color = Vec4(1.0, 0.9, 0.3, 1.0)   # Bright golden
+        pixel_hover_color = Vec4(0.9, 0.95, 1.0, 1.0)     # Bright white-blue
+        
         for i, text in enumerate(self.menu_texts):
-            if i == self.selected_option or i == self.hovered_option:
-                text.setFg(self.selected_color)
-                text.setScale(self.option_scale * 1.2)  # Slightly larger
+            if i == self.selected_option:
+                # Selected option - bright golden with scale increase
+                text.setFg(pixel_selected_color)
+                text.setScale(self.option_scale * 1.2)
+            elif i == self.hovered_option:
+                # Hovered option - bright white-blue
+                text.setFg(pixel_hover_color)
+                text.setScale(self.option_scale * 1.1)
             else:
-                text.setFg(self.normal_color)
+                # Normal option - light gray-blue
+                text.setFg(pixel_normal_color)
                 text.setScale(self.option_scale)
 
     def select_option(self, option_index=None):
@@ -298,7 +357,7 @@ class MainMenu(DirectObject.DirectObject):
         return task.cont
 
     def animate_particles(self, dt):
-        """Animate atmospheric particles"""
+        """Animate atmospheric particles with enhanced gothic effects"""
         self.particle_timer += dt
 
         for particle_data in self.particles:
@@ -306,6 +365,8 @@ class MainMenu(DirectObject.DirectObject):
             speed = particle_data['speed']
             amplitude = particle_data['amplitude']
             phase = particle_data['phase']
+            pulse_speed = particle_data['pulse_speed']
+            color_type = particle_data['color_type']
 
             # Floating motion
             x_offset = amplitude * math.sin(self.particle_timer * speed + phase)
@@ -313,17 +374,27 @@ class MainMenu(DirectObject.DirectObject):
 
             # Get current position
             current_pos = particle.getPos()
-            particle.setPos(current_pos.x + x_offset * dt, 0, current_pos.z + y_offset * dt)
+            new_x = current_pos.x + x_offset * dt
+            new_z = current_pos.z + y_offset * dt
+            
+            # Pulsing alpha effect
+            pulse_alpha = 0.5 + 0.3 * math.sin(self.particle_timer * pulse_speed + phase)
+            
+            # Update particle color with pulsing effect
+            r, g, b, base_alpha = color_type
+            particle.setColor(r, g, b, base_alpha * pulse_alpha)
+            
+            particle.setPos(new_x, 0, new_z)
 
-            # Wrap around screen edges
-            if current_pos.x > 2:
+            # Wrap around screen edges with smooth transition
+            if new_x > 2:
                 particle.setX(-2)
-            elif current_pos.x < -2:
+            elif new_x < -2:
                 particle.setX(2)
 
-            if current_pos.z > 1.5:
+            if new_z > 1.5:
                 particle.setZ(-1.5)
-            elif current_pos.z < -1.5:
+            elif new_z < -1.5:
                 particle.setZ(1.5)
 
     def cleanup(self):
@@ -341,10 +412,14 @@ class MainMenu(DirectObject.DirectObject):
             text.destroy()
         self.menu_texts.clear()
 
-        # Remove background
+        # Remove background and panel
         if self.background:
             self.background.removeNode()
             self.background = None
+            
+        if hasattr(self, 'menu_panel') and self.menu_panel:
+            self.menu_panel.removeNode()
+            self.menu_panel = None
 
         # Remove particles
         for particle_data in self.particles:

@@ -36,13 +36,40 @@ class AudioSystem(DirectObject.DirectObject):
         self.active_sounds = []
         self.ambient_loops = []
         
+        # Audio instance management
+        self.audio_instances = {
+            'combat': [],
+            'magic': [],
+            'ambient': [],
+            'creature': [],
+            'interactive': []
+        }
+        
+        # Instance limits per category
+        self.instance_limits = {
+            'combat': 3,
+            'magic': 2,
+            'ambient': 1,
+            'creature': 4,
+            'interactive': 5
+        }
+        
+        # Volume per category
+        self.category_volumes = {
+            'combat': 0.6,
+            'magic': 0.5,
+            'ambient': 0.3,
+            'creature': 0.7,
+            'interactive': 0.4
+        }
+        
         # Audio settings
         self.master_volume = 0.7
-        self.ambient_volume = 0.4
-        self.combat_volume = 0.8
-        self.magic_volume = 0.6
+        self.ambient_volume = 0.3  # Reduced from 0.4
+        self.combat_volume = 0.6   # Reduced from 0.8
+        self.magic_volume = 0.5    # Reduced from 0.6
         self.creature_volume = 0.7
-        self.interactive_volume = 0.5
+        self.interactive_volume = 0.4  # Reduced from 0.5
         
         # 3D audio settings
         self.max_audio_distance = 50.0
@@ -923,12 +950,114 @@ class AudioSystem(DirectObject.DirectObject):
         if action in ui_sounds:
             # UI sounds are not 3D positioned
             sound_name = ui_sounds[action]
-            print(f"Playing UI sound: {sound_name} for action: {action}")
+            self.play_sound_with_instance_management('interactive', sound_name, priority=1)
             
-            # In a real implementation:
-            # sound = base.loader.loadSfx(self.interactive_sounds[sound_name])
-            # sound.setVolume(0.5 * self.master_volume)
-            # sound.play()
+    def play_sound_with_instance_management(self, category, sound_name, position=None, priority=0):
+        """Play sound with instance limiting and priority management"""
+        if category not in self.audio_instances:
+            print(f"Warning: Unknown audio category {category}")
+            return None
+            
+        # Check instance limit
+        current_instances = len(self.audio_instances[category])
+        max_instances = self.instance_limits[category]
+        
+        if current_instances >= max_instances:
+            # Remove oldest or lowest priority instance
+            self.remove_oldest_instance(category, priority)
+            
+        # Create new sound instance
+        sound_instance = {
+            'name': sound_name,
+            'category': category,
+            'position': position,
+            'priority': priority,
+            'start_time': globalClock.getFrameTime() if hasattr(base, 'globalClock') else 0
+        }
+        
+        # Add to instance tracking
+        self.audio_instances[category].append(sound_instance)
+        
+        # Apply category volume
+        volume = self.category_volumes[category] * self.master_volume
+        
+        print(f"Playing {category} sound: {sound_name} (volume: {volume:.2f}, instances: {len(self.audio_instances[category])}/{max_instances})")
+        
+        # In a real implementation, this would play the actual sound
+        # For now, we'll simulate sound instance management
+        return sound_instance
+        
+    def remove_oldest_instance(self, category, new_priority):
+        """Remove the oldest or lowest priority sound instance"""
+        instances = self.audio_instances[category]
+        if not instances:
+            return
+            
+        # Find instance to remove (prefer lowest priority, then oldest)
+        to_remove = None
+        lowest_priority = float('inf')
+        oldest_time = float('inf')
+        
+        for instance in instances:
+            if instance['priority'] < lowest_priority:
+                lowest_priority = instance['priority']
+                oldest_time = instance['start_time']
+                to_remove = instance
+            elif instance['priority'] == lowest_priority and instance['start_time'] < oldest_time:
+                oldest_time = instance['start_time']
+                to_remove = instance
+                
+        if to_remove:
+            instances.remove(to_remove)
+            print(f"Removed {category} sound instance: {to_remove['name']} (priority: {to_remove['priority']})")
+            
+    def cleanup_finished_instances(self):
+        """Clean up finished sound instances"""
+        current_time = globalClock.getFrameTime() if hasattr(base, 'globalClock') else 0
+        
+        for category in self.audio_instances:
+            # Remove instances older than 10 seconds (assuming they've finished)
+            self.audio_instances[category] = [
+                instance for instance in self.audio_instances[category]
+                if current_time - instance['start_time'] < 10.0
+            ]
+            
+    def ducking_system(self, primary_category, secondary_categories, duck_factor=0.3):
+        """Implement audio ducking - reduce volume of secondary sounds when primary plays"""
+        primary_active = len(self.audio_instances[primary_category]) > 0
+        
+        if primary_active:
+            for category in secondary_categories:
+                # Reduce volume of secondary categories
+                self.category_volumes[category] *= duck_factor
+                print(f"Ducking {category} volume to {self.category_volumes[category]:.2f}")
+        else:
+            # Restore original volumes
+            original_volumes = {
+                'combat': 0.6,
+                'magic': 0.5,
+                'ambient': 0.3,
+                'creature': 0.7,
+                'interactive': 0.4
+            }
+            for category in secondary_categories:
+                self.category_volumes[category] = original_volumes[category]
+                
+    def crossfade_ambient(self, from_sound, to_sound, duration=2.0):
+        """Smoothly transition between ambient sounds"""
+        print(f"Crossfading ambient from {from_sound} to {to_sound} over {duration}s")
+        
+        # In a real implementation, this would:
+        # 1. Gradually reduce volume of from_sound
+        # 2. Gradually increase volume of to_sound
+        # 3. Stop from_sound when volume reaches 0
+        
+        # For now, we'll simulate the transition
+        if from_sound in self.ambient_loops:
+            self.ambient_loops.remove(from_sound)
+            
+        if to_sound not in self.ambient_loops:
+            self.ambient_loops.append(to_sound)
             
     def cleanup(self):
         """Cleanup audio system"""

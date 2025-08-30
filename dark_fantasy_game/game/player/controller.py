@@ -64,14 +64,14 @@ class PlayerController(DirectObject.DirectObject):
         """Setup collision detection for the player"""
         print("DEBUG: Setting up player collision detection")
 
-        # Create player collision node
+        # Create player collision node with smaller radius to prevent clipping
         self.collision_node = CollisionNode('player')
-        self.collision_node.addSolid(CollisionSphere(0, 0, 1, 0.3))  # Player capsule - smaller radius
+        self.collision_node.addSolid(CollisionSphere(0, 0, 1, 0.15))  # Reduced radius from 0.3 to 0.15
         self.collision_node_path = self.render.attachNewNode(self.collision_node)
         self.collision_node_path.setPos(self.position)
 
-        # Set collision mask
-        self.collision_node.setFromCollideMask(BitMask32.bit(0))
+        # Set collision mask - player body collision
+        self.collision_node.setFromCollideMask(BitMask32.bit(0))  # Player body layer
         self.collision_node.setIntoCollideMask(BitMask32.allOff())
         print(f"DEBUG: Player collision node created with from_mask={self.collision_node.getFromCollideMask()}, into_mask={self.collision_node.getIntoCollideMask()}")
 
@@ -88,11 +88,11 @@ class PlayerController(DirectObject.DirectObject):
         print("DEBUG: Player collision handler pusher added to traverser")
 
         # Create ground detection sphere at the bottom of the player
-        self.ground_sphere = CollisionSphere(0, 0, -0.5, 0.2)  # Small sphere below player
+        self.ground_sphere = CollisionSphere(0, 0, -0.3, 0.1)  # Smaller, closer to player feet
 
         self.ground_col_node = CollisionNode('ground_sphere')
         self.ground_col_node.addSolid(self.ground_sphere)
-        self.ground_col_node.setFromCollideMask(BitMask32.bit(0))
+        self.ground_col_node.setFromCollideMask(BitMask32.bit(1))  # Player feet layer
         self.ground_col_node.setIntoCollideMask(BitMask32.allOff())
 
         self.ground_col_node_path = self.collision_node_path.attachNewNode(self.ground_col_node)
@@ -235,15 +235,27 @@ class PlayerController(DirectObject.DirectObject):
             self.is_on_ground = False
             
     def update_position(self, dt):
-        """Update player position based on velocity"""
+        """Update player position based on velocity with improved collision handling"""
+        # Store previous position for collision recovery
+        previous_position = Point3(self.position)
+        
         # Calculate new position
         new_position = self.position + self.velocity * dt
         
-        # Update collision node position
+        # Update collision node position BEFORE physics step
         self.collision_node_path.setPos(new_position)
         
+        # Get actual position after collision handling
+        actual_position = Point3(self.collision_node_path.getPos())
+        
+        # Clamp velocity to prevent high-speed clipping
+        max_velocity = 15.0  # Maximum velocity to prevent tunneling
+        velocity_length = self.velocity.length()
+        if velocity_length > max_velocity:
+            self.velocity *= (max_velocity / velocity_length)
+        
         # Store position
-        self.position = Point3(new_position)
+        self.position = actual_position
         
     def update_stats(self, dt):
         """Update player stats like mana regeneration"""
@@ -271,11 +283,14 @@ class PlayerController(DirectObject.DirectObject):
             print(f"DEBUG: Ground height detected: {ground_height}, player z: {self.position.z}")
             print(f"DEBUG: Collision entry from: {entry.getFromNodePath()}, into: {entry.getIntoNodePath()}")
 
-            # Check if we're close enough to the ground
-            if abs(self.position.z - ground_height) < 0.1:
+            # Check if we're close enough to the ground with tighter tolerance
+            ground_tolerance = 0.05  # Tighter tolerance for ground detection
+            if abs(self.position.z - ground_height) < ground_tolerance:
                 self.is_on_ground = True
-                # Adjust position to be exactly on ground
-                self.position.z = ground_height
+                # Smoothly adjust position to be on ground
+                self.position.z = ground_height + 0.01  # Slightly above ground to prevent sinking
+                # Update collision node position after ground adjustment
+                self.collision_node_path.setPos(self.position)
             else:
                 self.is_on_ground = False
         else:

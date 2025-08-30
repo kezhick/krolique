@@ -130,11 +130,11 @@ class CombatSystem(DirectObject.DirectObject):
         print("Combat system initialized with medieval weapons")
         
     def create_weapon_visual(self):
-        """Create visual representation of the current weapon"""
+        """Create visual representation of the current weapon with procedural textures"""
         if self.weapon_visual and not self.weapon_visual.isEmpty():
             self.weapon_visual.removeNode()
             
-        # Create simple weapon representation
+        # Create weapon representation with procedural textures
         if self.active_weapon.name == "Iron Sword":
             self.weapon_visual = self.create_sword_visual()
         elif self.active_weapon.name == "Heavy Crossbow":
@@ -143,40 +143,63 @@ class CombatSystem(DirectObject.DirectObject):
             self.weapon_visual = self.create_staff_visual()
             
     def create_sword_visual(self):
-        """Create sword visual"""
+        """Create sword visual with procedural metal texture"""
         cm = CardMaker("sword")
         cm.setFrame(-0.1, 0.1, -1.0, 0.2)
         sword_node = self.render.attachNewNode(cm.generate())
-        sword_node.setColor(0.7, 0.7, 0.8, 1)  # Metallic color
-        sword_node.setPos(0.3, 1.0, -0.5)  # Position relative to camera
+        
+        # Apply procedural sword texture if available
+        if hasattr(base, 'asset_manager') and 'sword_iron' in base.asset_manager.textures:
+            sword_node.setTexture(base.asset_manager.textures['sword_iron'])
+        else:
+            sword_node.setColor(0.7, 0.7, 0.8, 1)  # Fallback metallic color
+            
+        sword_node.setPos(0.3, 1.0, -0.5)
         sword_node.reparentTo(base.camera)
         return sword_node
         
     def create_crossbow_visual(self):
-        """Create crossbow visual"""
+        """Create crossbow visual with procedural wood texture"""
         cm = CardMaker("crossbow")
         cm.setFrame(-0.3, 0.3, -0.2, 0.2)
         crossbow_node = self.render.attachNewNode(cm.generate())
-        crossbow_node.setColor(0.4, 0.3, 0.2, 1)  # Wood color
+        
+        # Apply procedural crossbow texture if available
+        if hasattr(base, 'asset_manager') and 'crossbow_oak' in base.asset_manager.textures:
+            crossbow_node.setTexture(base.asset_manager.textures['crossbow_oak'])
+        else:
+            crossbow_node.setColor(0.4, 0.3, 0.2, 1)  # Fallback wood color
+            
         crossbow_node.setPos(0.2, 1.2, -0.3)
         crossbow_node.reparentTo(base.camera)
         return crossbow_node
         
     def create_staff_visual(self):
-        """Create staff visual"""
+        """Create staff visual with procedural magical wood texture"""
         cm = CardMaker("staff")
         cm.setFrame(-0.05, 0.05, -1.5, 0.5)
         staff_node = self.render.attachNewNode(cm.generate())
-        staff_node.setColor(0.3, 0.2, 0.1, 1)  # Dark wood
+        
+        # Apply procedural staff texture if available
+        if hasattr(base, 'asset_manager') and 'staff_elder' in base.asset_manager.textures:
+            staff_node.setTexture(base.asset_manager.textures['staff_elder'])
+        else:
+            staff_node.setColor(0.3, 0.2, 0.1, 1)  # Fallback dark wood
+            
         staff_node.setPos(0.4, 1.0, -0.8)
         staff_node.reparentTo(base.camera)
         
-        # Add magic crystal at the top
+        # Add magic crystal at the top with procedural crystal texture
         crystal_cm = CardMaker("crystal")
         crystal_cm.setFrame(-0.1, 0.1, -0.1, 0.1)
         crystal_node = staff_node.attachNewNode(crystal_cm.generate())
         crystal_node.setPos(0, 1.8, 0)
-        crystal_node.setColor(0.5, 0.2, 1, 0.8)  # Purple crystal
+        
+        # Apply procedural crystal texture if available
+        if hasattr(base, 'asset_manager') and 'crystal' in base.asset_manager.textures:
+            crystal_node.setTexture(base.asset_manager.textures['crystal'])
+        else:
+            crystal_node.setColor(0.5, 0.2, 1, 0.8)  # Fallback purple crystal
         
         return staff_node
         
