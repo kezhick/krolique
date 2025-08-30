@@ -30,6 +30,7 @@ class MainMenu(DirectObject.DirectObject):
         self.menu_options = [
             "New Game",
             "Load Game",
+            "Cyrillic Demo",
             "Settings",
             "Exit"
         ]
@@ -149,6 +150,17 @@ class MainMenu(DirectObject.DirectObject):
             pos=(0, 0.45),
             scale=self.option_scale * 0.8,
             fg=(0.9, 0.9, 1.0, 1.0),  # Light blue-white for pixel contrast
+            align=TextNode.ACenter,
+            shadow=(0.02, 0.02, 0.05, 1),
+            shadowOffset=(0.002, 0.002)
+        )
+        
+        # Add Russian text to demonstrate Cyrillic font support
+        self.russian_text = OnscreenText(
+            text="ДОБРО ПОЖАЛОВАТЬ",
+            pos=(0, 0.35),
+            scale=self.option_scale * 0.7,
+            fg=(1.0, 0.9, 0.3, 1.0),  # Golden color for visibility
             align=TextNode.ACenter,
             shadow=(0.02, 0.02, 0.05, 1),
             shadowOffset=(0.002, 0.002)
@@ -406,6 +418,9 @@ class MainMenu(DirectObject.DirectObject):
 
         if hasattr(self, 'subtitle_text'):
             self.subtitle_text.destroy()
+            
+        if hasattr(self, 'russian_text'):
+            self.russian_text.destroy()
 
         # Remove menu options
         for text in self.menu_texts:

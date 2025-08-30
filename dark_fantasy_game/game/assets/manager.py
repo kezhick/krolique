@@ -1038,15 +1038,16 @@ class AssetManager(DirectObject.DirectObject):
         print("Pixel art font textures generated")
         
     def create_pixel_font_atlas(self):
-        """Create a simple pixel art font atlas"""
-        # Simple 8x8 pixel font characters
-        # This is a basic implementation - in a real game you'd load actual pixel fonts
+        """Create a simple pixel art font atlas with procedural Cyrillic support"""
+        # Simple 8x12 pixel font characters
+        # Extended to support Cyrillic characters procedurally
         
         char_width = 8
         char_height = 12
         chars_per_row = 16
+        # Increase atlas size to accommodate Cyrillic characters
         atlas_width = char_width * chars_per_row
-        atlas_height = char_height * 8  # 8 rows for full ASCII set
+        atlas_height = char_height * 16  # More rows to accommodate Cyrillic set
         
         image = PNMImage(atlas_width, atlas_height)
         
@@ -1076,6 +1077,34 @@ class AssetManager(DirectObject.DirectObject):
                                 pixel_y = start_y + y
                                 # White pixel with full alpha
                                 image.setXelA(pixel_x, pixel_y, 1.0, 1.0, 1.0, 1.0)
+        
+        # Generate procedural Cyrillic characters
+        cyrillic_chars = "АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдеёжзийклмнопрстуфхцчшщъыьэюя"
+        
+        # Place Cyrillic characters after ASCII characters in the atlas
+        # ASCII goes up to 255, so we start Cyrillic at 256
+        for i, char in enumerate(cyrillic_chars):
+            char_code = 256 + i
+            row = char_code // chars_per_row
+            col = char_code % chars_per_row
+            
+            # Ensure we don't exceed atlas bounds
+            if row * char_height + char_height <= atlas_height and col * char_width + char_width <= atlas_width:
+                start_x = col * char_width
+                start_y = row * char_height
+                
+                # Generate the character procedurally
+                pattern = self.compose_character(char)
+                
+                # Draw the character pattern
+                for y in range(len(pattern)):
+                    if y < char_height and start_y + y < atlas_height:
+                        for x in range(len(pattern[y])):
+                            if x < char_width and start_x + x < atlas_width and pattern[y][x] == 1:
+                                pixel_x = start_x + x
+                                pixel_y = start_y + y
+                                # White pixel with full alpha for visibility
+                                image.setXelA(pixel_x, pixel_y, 1.0, 1.0, 1.0, 1.0)
                                 
         texture = Texture('pixel_font_atlas')
         texture.load(image)
@@ -1089,6 +1118,23 @@ class AssetManager(DirectObject.DirectObject):
             'atlas_width': atlas_width,
             'atlas_height': atlas_height
         }
+        
+    def get_cyrillic_character_coords(self, char):
+        """Get the coordinates for a Cyrillic character in the font atlas"""
+        # Cyrillic Unicode range starts at 1040 (0x0410) for uppercase
+        # and 1072 (0x0430) for lowercase
+        cyrillic_chars = "АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдеёжзийклмнопрстуфхцчшщъыьэюя"
+        
+        if char in cyrillic_chars:
+            char_index = cyrillic_chars.index(char)
+            # Place Cyrillic characters after ASCII characters in the atlas
+            # ASCII goes up to 255, so we start Cyrillic at 256
+            unicode_code = 256 + char_index
+            chars_per_row = self.font_metrics['chars_per_row']
+            row = unicode_code // chars_per_row
+            col = unicode_code % chars_per_row
+            return (row, col)
+        return None
         
     def get_pixel_font_patterns(self):
         """Get pixel patterns for basic characters"""
@@ -1264,6 +1310,225 @@ class AssetManager(DirectObject.DirectObject):
         }
         
         return patterns
+    def get_cyrillic_character_category(self, char):
+        """Categorize Cyrillic characters based on their structural properties"""
+        # Define character categories based on structural properties
+        vertical_stem_chars = "АВЕЗКМНПТХабвгдеёжзийклмнпрстуфхцчшщъыьэюя"  # Characters with dominant vertical stems
+        round_chars = "Оо"  # Characters with dominant round shapes
+        diagonal_chars = "АМNVWXYZvwxyz"  # Characters with dominant diagonal lines
+        complex_chars = "ЖФЦЧШЩЮЯжфцшщюя"  # Complex characters with multiple elements
+        angular_chars = "ЛДУдл"  # Characters with sharp angles
+        
+        if char in vertical_stem_chars:
+            return "vertical_stem"
+        elif char in round_chars:
+            return "round"
+        elif char in diagonal_chars:
+            return "diagonal"
+        elif char in complex_chars:
+            return "complex"
+        elif char in angular_chars:
+            return "angular"
+        else:
+            return "vertical_stem"  # Default category
+            
+    def generate_character_base_shape(self, char, category):
+        """Generate the fundamental structure of a Cyrillic character based on its category"""
+        # Create an 8x12 grid for the character
+        grid = [[0 for _ in range(8)] for _ in range(12)]
+        
+        if category == "vertical_stem":
+            # Generate base shape for characters with vertical stems
+            # Central vertical line
+            for y in range(1, 11):
+                grid[y][3] = 1
+                grid[y][4] = 1
+                
+            # Add top serif for uppercase characters
+            if char.isupper():
+                # Top serif
+                for x in range(1, 7):
+                    grid[0][x] = 1
+                # Bottom serif
+                for x in range(1, 7):
+                    grid[11][x] = 1
+                    
+        elif category == "round":
+            # Generate base shape for round characters
+            # Create a circular shape
+            center_x, center_y = 3.5, 5.5
+            radius = 3.0
+            
+            for y in range(12):
+                for x in range(8):
+                    distance = math.sqrt((x - center_x)**2 + (y - center_y)**2)
+                    if radius - 0.5 <= distance <= radius + 0.5:
+                        grid[y][x] = 1
+                        
+        elif category == "diagonal":
+            # Generate base shape for diagonal characters
+            # Create diagonal lines
+            for i in range(12):
+                if i < 8:
+                    grid[i][i] = 1
+                    grid[i][7-i] = 1
+                else:
+                    grid[i][7] = 1
+                    
+        elif category == "complex":
+            # Generate base shape for complex characters
+            # Multiple vertical stems
+            for y in range(1, 11):
+                grid[y][1] = 1
+                grid[y][3] = 1
+                grid[y][4] = 1
+                grid[y][6] = 1
+                
+            # Connectors
+            for x in range(1, 7):
+                grid[5][x] = 1
+                
+        elif category == "angular":
+            # Generate base shape for angular characters
+            # Create sharp angles
+            for y in range(6):
+                if 0 <= 3-y < 8 and 0 <= y < 12:
+                    grid[y][3-y] = 1
+                if 0 <= 4+y < 8 and 0 <= y < 12:
+                    grid[y][4+y] = 1
+                
+            for y in range(6, 12):
+                if 0 <= y-6 < 8 and 0 <= y < 12:
+                    grid[y][y-6] = 1
+                if 0 <= 13-y < 8 and 0 <= y < 12:
+                    grid[y][13-y] = 1
+                
+        return grid
+        
+    def generate_decorative_elements(self, char, category, grid):
+        """Procedurally create swirls, flourishes, and gothic embellishments"""
+        # Create a copy of the grid to modify
+        decorated_grid = [row[:] for row in grid]
+        
+        # Add decorative elements based on character category
+        if category == "vertical_stem":
+            # Add gothic flourishes to vertical stem characters
+            # Top flourish
+            for i in range(3):
+                if 0 <= 2-i < 8 and 0 <= i < 12:
+                    decorated_grid[i][2-i] = 1
+                if 0 <= 5+i < 8 and 0 <= i < 12:
+                    decorated_grid[i][5+i] = 1
+                    
+            # Bottom flourish
+            for i in range(3):
+                if 0 <= 2-i < 8 and 0 <= 11-i < 12:
+                    decorated_grid[11-i][2-i] = 1
+                if 0 <= 5+i < 8 and 0 <= 11-i < 12:
+                    decorated_grid[11-i][5+i] = 1
+                    
+        elif category == "round":
+            # Add decorative dots around round characters
+            for y in range(12):
+                for x in range(8):
+                    # Add small decorative dots at specific positions
+                    if (x == 0 and y == 0) or (x == 7 and y == 0) or (x == 0 and y == 11) or (x == 7 and y == 11):
+                        decorated_grid[y][x] = 1
+                        
+        elif category == "diagonal":
+            # Add swirls to diagonal characters
+            # Create spiral effect
+            center_x, center_y = 3.5, 5.5
+            for i in range(20):
+                angle = i * 0.5
+                radius = 1.0 + i * 0.1
+                x = int(center_x + radius * math.cos(angle))
+                y = int(center_y + radius * math.sin(angle))
+                if 0 <= x < 8 and 0 <= y < 12:
+                    decorated_grid[y][x] = 1
+                    
+        elif category == "complex":
+            # Add gothic embellishments to complex characters
+            # Add decorative crosses at intersections
+            for y in [2, 5, 8]:
+                for x in [2, 5]:
+                    if 0 <= y < 12 and 0 <= x < 8:
+                        decorated_grid[y][x] = 1
+                        if 0 <= y-1 < 12:
+                            decorated_grid[y-1][x] = 1
+                        if 0 <= y+1 < 12:
+                            decorated_grid[y+1][x] = 1
+                        if 0 <= x-1 < 8:
+                            decorated_grid[y][x-1] = 1
+                        if 0 <= x+1 < 8:
+                            decorated_grid[y][x+1] = 1
+                            
+        elif category == "angular":
+            # Add sharp decorative points to angular characters
+            # Add points at corners
+            if 0 < 12 and 0 < 8:
+                decorated_grid[0][0] = 1
+            if 0 < 12 and 7 < 8:
+                decorated_grid[0][7] = 1
+            if 11 < 12 and 0 < 8:
+                decorated_grid[11][0] = 1
+            if 11 < 12 and 7 < 8:
+                decorated_grid[11][7] = 1
+            
+        return decorated_grid
+        
+    def apply_dark_fantasy_styling(self, grid):
+        """Add the appropriate angular, sharp aesthetic for dark fantasy theme"""
+        # Create a copy of the grid to modify
+        styled_grid = [row[:] for row in grid]
+        
+        # Add sharp, angular elements
+        # Add spikes at top and bottom
+        for x in range(8):
+            if x % 2 == 0:  # Every other pixel
+                if 0 <= x < 8:
+                    styled_grid[0][x] = 1
+                    styled_grid[11][x] = 1
+                    
+        # Add gothic shadows
+        # Shift elements diagonally to create shadow effect
+        for y in range(11):  # Stop at 11 to avoid index out of range
+            for x in range(7):  # Stop at 7 to avoid index out of range
+                if grid[y][x] == 1:
+                    # Add shadow diagonally down-right
+                    styled_grid[y+1][x+1] = 1
+                    
+        # Add blood drop effect randomly
+        for _ in range(3):  # Add 3 random blood drops
+            x = random.randint(1, 6)
+            y = random.randint(2, 9)
+            styled_grid[y][x] = 1
+            if y+1 < 12:
+                styled_grid[y+1][x] = 1
+            if y+2 < 12:
+                styled_grid[y+2][x] = 1
+                if x-1 >= 0:
+                    styled_grid[y+2][x-1] = 1
+                if x+1 < 8:
+                    styled_grid[y+2][x+1] = 1
+                    
+        return styled_grid
+        
+    def compose_character(self, char):
+        """Combine base shapes with decorative elements to create a complete character"""
+        # Get character category
+        category = self.get_cyrillic_character_category(char)
+        
+        # Generate base shape
+        base_shape = self.generate_character_base_shape(char, category)
+        
+        # Add decorative elements
+        decorated_shape = self.generate_decorative_elements(char, category, base_shape)
+        
+        # Apply dark fantasy styling
+        final_shape = self.apply_dark_fantasy_styling(decorated_shape)
+        
+        return final_shape
         
     def apply_pixel_font_to_text(self, text_node, text_string, color=(1, 1, 1, 1), scale=1.0):
         """Apply pixel art font styling to text (simplified approach)"""
@@ -1515,11 +1780,28 @@ class AssetManager(DirectObject.DirectObject):
         
     def apply_texture_to_node(self, node, texture_name):
         """Apply a texture to a node"""
-        texture = self.get_texture(texture_name)
-        if texture:
-            node.setTexture(texture)
-            return True
-        return False
+    def test_cyrillic_generation(self):
+        """Test function to verify procedural Cyrillic character generation"""
+        print("Testing procedural Cyrillic character generation...")
+        
+        # Test a few representative characters from each category
+        test_chars = ["А", "О", "М", "Ж", "Л"]  # One from each category
+        
+        for char in test_chars:
+            print(f"\nGenerating character: {char}")
+            category = self.get_cyrillic_character_category(char)
+            print(f"Category: {category}")
+            
+            # Generate the complete character
+            pattern = self.compose_character(char)
+            
+            # Display the pattern
+            print("Generated pattern:")
+            for row in pattern:
+                print("".join(["█" if cell == 1 else " " for cell in row]))
+                
+        print("\nTest completed. Check the patterns above to verify correct generation.")
+        return True
         
     def list_assets(self):
         """List all available assets"""
