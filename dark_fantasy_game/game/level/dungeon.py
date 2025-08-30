@@ -5,7 +5,7 @@ Handles loading and management of gothic dungeon levels, environmental objects, 
 
 from panda3d.core import (
     Vec3, Point3, CollisionNode, CollisionBox, CollisionPlane,
-    Plane, BitMask32, CardMaker, PNMImage, Texture
+    Plane, BitMask32, CardMaker, PNMImage, Texture, CollisionHandler
 )
 from direct.showbase import DirectObject
 import random
@@ -17,13 +17,17 @@ class DungeonManager(DirectObject.DirectObject):
     Creates procedural gothic dungeon layouts for the dark fantasy game.
     """
     
-    def __init__(self, render_node, loader, asset_manager=None):
+    def __init__(self, render_node, loader, asset_manager=None, collision_traverser=None):
         DirectObject.DirectObject.__init__(self)
 
         self.render = render_node
         self.loader = loader
         self.asset_manager = asset_manager
-        
+        self.collision_traverser = collision_traverser
+
+        # Static collision nodes will be found automatically by the traverser
+        # when it traverses the scene graph
+
         # Current level data
         self.current_dungeon = None
         self.level_geometry = []
@@ -197,6 +201,8 @@ class DungeonManager(DirectObject.DirectObject):
             
     def create_floor_segment(self, position, width, length, thickness):
         """Create a floor segment with collision"""
+        print(f"DEBUG: Creating floor segment at {position} with size {width}x{length}x{thickness}")
+
         # Create visual geometry
         cm = CardMaker("floor")
         cm.setFrame(-width/2, width/2, -length/2, length/2)
@@ -209,21 +215,28 @@ class DungeonManager(DirectObject.DirectObject):
             self.asset_manager.apply_texture_to_node(floor_node, 'stone_floor')
         else:
             floor_node.setColor(0.3, 0.25, 0.2, 1)  # Dark stone color fallback
-        
-        # Create collision geometry
-        collision_solid = CollisionBox(Point3(0, 0, 0), width/2, length/2, thickness/2)
+
+        # Create collision geometry - position it at the top of the floor
+        collision_solid = CollisionBox(Point3(0, 0, thickness/2), width/2, length/2, thickness/2)
         collision_node = CollisionNode('floor')
         collision_node.addSolid(collision_solid)
-        collision_node.setIntoCollideMask(BitMask32.bit(1))  # Ground collision mask
-        
+        collision_node.setIntoCollideMask(BitMask32.bit(0))  # Ground collision mask
+
         collision_np = floor_node.attachNewNode(collision_node)
         self.collision_nodes.append(collision_np)
-        
+
+        # Collision nodes are automatically found by traverser when traversing scene
+        print(f"DEBUG: Floor collision node created and attached to scene")
+
+        print(f"DEBUG: Floor collision node created with into_mask={collision_node.getIntoCollideMask()}")
+
         self.level_geometry.append(floor_node)
         return floor_node
         
     def create_wall_segment(self, position, width, height, depth):
         """Create a wall segment with collision"""
+        print(f"DEBUG: Creating wall segment at {position} with size {width}x{height}x{depth}")
+
         # Create visual geometry
         cm = CardMaker("wall")
         cm.setFrame(-width/2, width/2, -height/2, height/2)
@@ -235,16 +248,22 @@ class DungeonManager(DirectObject.DirectObject):
             self.asset_manager.apply_texture_to_node(wall_node, 'stone_wall')
         else:
             wall_node.setColor(0.4, 0.35, 0.3, 1)  # Stone wall color fallback
-        
+
         # Create collision geometry
         collision_solid = CollisionBox(Point3(0, 0, 0), width/2, depth/2, height/2)
         collision_node = CollisionNode('wall')
         collision_node.addSolid(collision_solid)
         collision_node.setIntoCollideMask(BitMask32.bit(0))  # Wall collision mask
-        
+
         collision_np = wall_node.attachNewNode(collision_node)
         self.collision_nodes.append(collision_np)
-        
+
+        # Collision nodes are automatically found by traverser when traversing scene
+        print(f"DEBUG: Wall collision node created and attached to scene")
+
+        print(f"DEBUG: Wall collision node created with into_mask={collision_node.getIntoCollideMask()}")
+        print(f"DEBUG: Wall collision node attached to render, total collision nodes: {len(self.collision_nodes)}")
+
         self.level_geometry.append(wall_node)
         return wall_node
         
@@ -336,7 +355,10 @@ class DungeonManager(DirectObject.DirectObject):
         
         collision_np = pillar_node.attachNewNode(collision_node)
         self.collision_nodes.append(collision_np)
-        
+
+        # Collision nodes are automatically found by traverser when traversing scene
+        print(f"DEBUG: Pillar collision node created and attached to scene")
+
         self.level_geometry.append(pillar_node)
         return pillar_node
         

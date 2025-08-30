@@ -62,45 +62,48 @@ class PlayerController(DirectObject.DirectObject):
         
     def setup_collision(self):
         """Setup collision detection for the player"""
+        print("DEBUG: Setting up player collision detection")
+
         # Create player collision node
         self.collision_node = CollisionNode('player')
-        self.collision_node.addSolid(CollisionSphere(0, 0, 1, 0.5))  # Player capsule
+        self.collision_node.addSolid(CollisionSphere(0, 0, 1, 0.3))  # Player capsule - smaller radius
         self.collision_node_path = self.render.attachNewNode(self.collision_node)
         self.collision_node_path.setPos(self.position)
-        
+
         # Set collision mask
         self.collision_node.setFromCollideMask(BitMask32.bit(0))
         self.collision_node.setIntoCollideMask(BitMask32.allOff())
-        
+        print(f"DEBUG: Player collision node created with from_mask={self.collision_node.getFromCollideMask()}, into_mask={self.collision_node.getIntoCollideMask()}")
+
         # Create collision handler for pushing (prevents walking through walls)
         self.collision_handler_pusher = CollisionHandlerPusher()
         self.collision_handler_pusher.addCollider(
-            self.collision_node_path, 
+            self.collision_node_path,
             self.collision_node_path
         )
         self.collision_traverser.addCollider(
-            self.collision_node_path, 
+            self.collision_node_path,
             self.collision_handler_pusher
         )
-        
-        # Create ground detection ray
-        self.ground_ray = CollisionRay()
-        self.ground_ray.setOrigin(0, 0, 2)
-        self.ground_ray.setDirection(0, 0, -1)
-        
-        self.ground_col_node = CollisionNode('ground_ray')
-        self.ground_col_node.addSolid(self.ground_ray)
-        self.ground_col_node.setFromCollideMask(BitMask32.bit(1))
+        print("DEBUG: Player collision handler pusher added to traverser")
+
+        # Create ground detection sphere at the bottom of the player
+        self.ground_sphere = CollisionSphere(0, 0, -0.5, 0.2)  # Small sphere below player
+
+        self.ground_col_node = CollisionNode('ground_sphere')
+        self.ground_col_node.addSolid(self.ground_sphere)
+        self.ground_col_node.setFromCollideMask(BitMask32.bit(0))
         self.ground_col_node.setIntoCollideMask(BitMask32.allOff())
-        
+
         self.ground_col_node_path = self.collision_node_path.attachNewNode(self.ground_col_node)
-        
+
         # Ground collision handler
         self.ground_handler = CollisionHandlerQueue()
         self.collision_traverser.addCollider(
-            self.ground_col_node_path, 
+            self.ground_col_node_path,
             self.ground_handler
         )
+        print("DEBUG: Ground collision ray and handler set up")
         
     def setup_input(self):
         """Setup input handling for player movement and actions"""
@@ -255,11 +258,19 @@ class PlayerController(DirectObject.DirectObject):
     def check_ground_collision(self):
         """Check if player is on the ground"""
         self.ground_handler.sortEntries()
-        
+
+        print(f"DEBUG: Ground collision entries: {self.ground_handler.getNumEntries()}")
+        print(f"DEBUG: Player position: {self.position}")
+        print(f"DEBUG: Ground sphere center: {self.ground_sphere.getCenter()}")
+        print(f"DEBUG: Ground sphere radius: {self.ground_sphere.getRadius()}")
+
         if self.ground_handler.getNumEntries() > 0:
             entry = self.ground_handler.getEntry(0)
-            ground_height = entry.getSurfacePoint(render).z
-            
+            ground_height = entry.getSurfacePoint(self.render).z
+
+            print(f"DEBUG: Ground height detected: {ground_height}, player z: {self.position.z}")
+            print(f"DEBUG: Collision entry from: {entry.getFromNodePath()}, into: {entry.getIntoNodePath()}")
+
             # Check if we're close enough to the ground
             if abs(self.position.z - ground_height) < 0.1:
                 self.is_on_ground = True

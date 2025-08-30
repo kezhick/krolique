@@ -44,6 +44,9 @@ class MainMenu(DirectObject.DirectObject):
         self.animation_time = 0
         self.particle_timer = 0
 
+        # Mouse hover
+        self.hovered_option = -1
+
         # Settings
         self.title_scale = 0.15
         self.option_scale = 0.08
@@ -178,6 +181,9 @@ class MainMenu(DirectObject.DirectObject):
 
     def accept_inputs(self):
         """Accept user input for menu navigation"""
+        print("DEBUG: Setting up main menu input handling")
+
+        # Keyboard inputs
         self.accept("arrow_up", self.navigate_up)
         self.accept("arrow_down", self.navigate_down)
         self.accept("enter", self.select_option)
@@ -185,6 +191,11 @@ class MainMenu(DirectObject.DirectObject):
         self.accept("w", self.navigate_up)
         self.accept("s", self.navigate_down)
         self.accept("space", self.select_option)
+
+        # Mouse inputs
+        self.accept("mouse1", self.handle_mouse_click)
+        self.accept("mouse1-up", self.handle_mouse_release)
+        print("DEBUG: Mouse input handlers added to main menu")
 
     def ignore_inputs(self):
         """Ignore menu input"""
@@ -209,7 +220,7 @@ class MainMenu(DirectObject.DirectObject):
     def update_selection(self):
         """Update visual selection of menu options"""
         for i, text in enumerate(self.menu_texts):
-            if i == self.selected_option:
+            if i == self.selected_option or i == self.hovered_option:
                 text.setFg(self.selected_color)
                 text.setScale(self.option_scale * 1.2)  # Slightly larger
             else:
@@ -253,6 +264,9 @@ class MainMenu(DirectObject.DirectObject):
         print("Showing settings... (not implemented)")
         # TODO: Implement settings menu
         # For now, just return to main menu
+        # In a real implementation, this would show a settings submenu
+        # For now, we'll just print a message and stay in main menu
+        print("Settings menu not implemented yet. Press ESC to return to main menu.")
 
     def exit_game(self):
         """Exit the game"""
@@ -341,10 +355,84 @@ class MainMenu(DirectObject.DirectObject):
         if hasattr(self.game_app, 'taskMgr'):
             self.game_app.taskMgr.remove("menu_animation")
 
+    def handle_mouse_click(self):
+        """Handle mouse click events in menu"""
+        print("DEBUG: Mouse click detected in main menu")
+        if hasattr(self.game_app, 'mouseWatcherNode') and self.game_app.mouseWatcherNode.hasMouse():
+            mouse_pos = self.game_app.mouseWatcherNode.getMouse()
+            print(f"DEBUG: Mouse position: {mouse_pos}")
+
+            # Check if click is on a menu option
+            self.check_menu_click(mouse_pos)
+        else:
+            print("DEBUG: Mouse watcher node not available or no mouse detected")
+
+    def handle_mouse_release(self):
+        """Handle mouse release events in menu"""
+        print("DEBUG: Mouse release detected in main menu")
+
+    def check_menu_click(self, mouse_pos):
+        """Check if mouse click is on a menu option"""
+        # Convert mouse coordinates to menu coordinates
+        # Menu options are positioned around y = 0.2 to -0.4
+        mouse_y = mouse_pos.getY()
+
+        print(f"DEBUG: Checking menu click at y={mouse_y}")
+
+        # More accurate y positions based on create_menu_options spacing
+        start_y = 0.2
+        spacing = -0.15
+        option_positions = []
+        for i in range(len(self.menu_options)):
+            pos = start_y + (i * spacing)
+            option_positions.append(pos)
+
+        print(f"DEBUG: Menu option positions: {option_positions}")
+
+        for i, pos in enumerate(option_positions):
+            # Larger tolerance for easier clicking
+            if abs(mouse_y - pos) < 0.1:  # Increased tolerance
+                print(f"DEBUG: Menu option {i} ({self.menu_options[i]}) clicked")
+                self.select_option(i)
+                return
+
+        print("DEBUG: Mouse click not on any menu option")
+
     def update(self, dt):
         """Update menu (called from main game loop)"""
         if not self.is_active:
             return
 
+        # Check for mouse hover
+        self.check_mouse_hover()
+
         # Handle any continuous updates here
         pass
+
+    def check_mouse_hover(self):
+        """Check if mouse is hovering over menu options"""
+        if hasattr(self.game_app, 'mouseWatcherNode') and self.game_app.mouseWatcherNode.hasMouse():
+            mouse_pos = self.game_app.mouseWatcherNode.getMouse()
+            mouse_y = mouse_pos.getY()
+
+            # Calculate menu option positions
+            start_y = 0.2
+            spacing = -0.15
+            option_positions = []
+            for i in range(len(self.menu_options)):
+                pos = start_y + (i * spacing)
+                option_positions.append(pos)
+
+            # Check which option is being hovered
+            new_hovered = -1
+            for i, pos in enumerate(option_positions):
+                if abs(mouse_y - pos) < 0.1:
+                    new_hovered = i
+                    break
+
+            # Update hover state if changed
+            if new_hovered != self.hovered_option:
+                self.hovered_option = new_hovered
+                self.update_selection()
+                if self.hovered_option >= 0:
+                    print(f"DEBUG: Mouse hovering over option {self.hovered_option} ({self.menu_options[self.hovered_option]})")

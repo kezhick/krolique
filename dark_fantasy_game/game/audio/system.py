@@ -544,14 +544,19 @@ class AudioSystem(DirectObject.DirectObject):
             # Create temporary WAV file
             wav_data = self.procedural_sounds[sound_name]['wav_data']
 
-            # Create temporary file
-            temp_fd, temp_path = tempfile.mkstemp(suffix='.wav')
+            # Create temporary file in game directory
+            import os
+            game_dir = os.path.dirname(os.path.dirname(os.path.dirname(__file__)))
+            temp_dir = os.path.join(game_dir, 'temp_audio')
+            os.makedirs(temp_dir, exist_ok=True)
+
+            temp_fd, temp_path = tempfile.mkstemp(suffix='.wav', dir=temp_dir)
             try:
                 with os.fdopen(temp_fd, 'wb') as temp_file:
                     temp_file.write(wav_data)
 
                 # Convert Windows path to Unix-style path for Panda3D
-                unix_path = temp_path.replace('\\', '/')
+                unix_path = temp_path.replace('\\', '/').replace('H:', '/h')
 
                 # Load and play the sound
                 if hasattr(self, 'loader'):
@@ -607,8 +612,13 @@ class AudioSystem(DirectObject.DirectObject):
             # Create temporary WAV file
             wav_data = self.procedural_sounds[sound_name]['wav_data']
 
-            # Create temporary file
-            temp_fd, temp_path = tempfile.mkstemp(suffix='.wav')
+            # Create temporary file in game directory
+            import os
+            game_dir = os.path.dirname(os.path.dirname(os.path.dirname(__file__)))
+            temp_dir = os.path.join(game_dir, 'temp_audio')
+            os.makedirs(temp_dir, exist_ok=True)
+
+            temp_fd, temp_path = tempfile.mkstemp(suffix='.wav', dir=temp_dir)
             try:
                 with os.fdopen(temp_fd, 'wb') as temp_file:
                     temp_file.write(wav_data)
@@ -805,18 +815,27 @@ class AudioSystem(DirectObject.DirectObject):
         
     def start_ambient_atmosphere(self):
         """Start ambient atmospheric sounds"""
-        print("Starting dark fantasy ambient atmosphere...")
-        
+        print("DEBUG: Starting dark fantasy ambient atmosphere...")
+        print(f"DEBUG: Audio system initialized: {self.audio3d is not None}")
+        print(f"DEBUG: Loader available: {self.loader is not None}")
+        print(f"DEBUG: Procedural sounds available: {hasattr(self, 'procedural_sounds')}")
+
         # Play main dungeon ambience
         ambient_id = self.play_ambient_sound('dungeon_ambient', loop=True, volume=0.3)
         if ambient_id:
             self.ambient_loops.append(ambient_id)
-            
+            print(f"DEBUG: Started ambient sound: {ambient_id}")
+        else:
+            print("DEBUG: Failed to start dungeon ambient sound")
+
         # Add subtle wind sounds
         wind_id = self.play_ambient_sound('wind_howl', loop=True, volume=0.2)
         if wind_id:
             self.ambient_loops.append(wind_id)
-            
+            print(f"DEBUG: Started wind sound: {wind_id}")
+        else:
+            print("DEBUG: Failed to start wind sound")
+
         # Random dripping water
         self.schedule_random_ambient_sounds()
         

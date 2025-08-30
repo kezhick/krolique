@@ -77,8 +77,8 @@ class DarkFantasyGame(ShowBase):
         """Initialize graphics settings and lighting"""
         print("Initializing dark gothic graphics...")
         
-        # Disable default camera controls
-        self.disableMouse()
+        # Keep mouse enabled for our custom camera system
+        # self.disableMouse()  # Commented out to allow mouse input
         
         # Set background color to dark
         self.setBackgroundColor(0.02, 0.02, 0.05, 1)  # Very dark blue
@@ -114,18 +114,20 @@ class DarkFantasyGame(ShowBase):
         
     def init_collision_system(self):
         """Initialize collision detection system"""
-        print("Initializing collision detection...")
-        
+        print("DEBUG: Initializing collision detection system")
+
         # Create collision traverser
         self.collision_traverser = CollisionTraverser()
         self.collision_traverser.setRespectPrevTransform(False)
-        
+
         # Enable collision traverser
         base.cTrav = self.collision_traverser
-        
+        print(f"DEBUG: Collision traverser created and assigned to base.cTrav: {base.cTrav}")
+
         # Enable collision debug visualization (for development)
         if self.debug_mode:
             self.collision_traverser.showCollisions(render)
+            print("DEBUG: Collision visualization enabled")
             
     def init_game_systems(self):
         """Initialize all game systems"""
@@ -142,8 +144,8 @@ class DarkFantasyGame(ShowBase):
         # Initialize asset manager first
         self.asset_manager = AssetManager(self.loader, self.render)
 
-        # Initialize level management with asset manager
-        self.dungeon_manager = DungeonManager(self.render, self.loader, self.asset_manager)
+        # Initialize level management with asset manager and collision traverser
+        self.dungeon_manager = DungeonManager(self.render, self.loader, self.asset_manager, self.collision_traverser)
         self.atmosphere_system = AtmosphereSystem(self.render)
         
         # Initialize audio system first
@@ -230,10 +232,13 @@ class DarkFantasyGame(ShowBase):
     def game_loop_task(self, task):
         """Main game loop task that runs every frame"""
         dt = globalClock.getDt()
-        
+
         if not self.game_running:
             return task.done
-            
+
+        # Perform collision detection
+        self.collision_traverser.traverse(self.render)
+
         # Update game systems based on current state
         if self.game_state == "playing":
             # Update all game systems
@@ -247,13 +252,13 @@ class DarkFantasyGame(ShowBase):
             # Update menu
             if hasattr(self, 'main_menu'):
                 self.main_menu.update(dt)
-        
+
         # Audio system doesn't need regular updates for placeholder implementation
         # In a real implementation, it would update 3D audio positions
-        
+
         # Update HUD with player stats
         self.update_hud_data()
-        
+
         return task.cont
         
     def update_hud_data(self):
@@ -275,7 +280,7 @@ class DarkFantasyGame(ShowBase):
         if self.debug_mode:
             print("Debug mode enabled")
             # Show collision geometry
-            self.collision_traverser.showCollisions(render)
+            self.collision_traverser.showCollisions(self.render)
         else:
             print("Debug mode disabled")
             # Hide collision geometry
