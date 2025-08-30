@@ -1,0 +1,392 @@
+"""
+Gothic HUD System
+Handles the dark fantasy user interface including health/mana orbs, spell indicators, and weapon status.
+"""
+
+from direct.gui.OnscreenText import OnscreenText
+from direct.gui.OnscreenImage import OnscreenImage
+from direct.gui.DirectGui import DirectFrame
+from panda3d.core import TextNode, Vec4, Vec3, TransparencyAttrib
+from direct.showbase import DirectObject
+
+class GothicHUD(DirectObject.DirectObject):
+    """
+    Gothic-themed HUD system for the dark fantasy game.
+    Displays health, mana, spell indicators, and weapon information in medieval style.
+    """
+    
+    def __init__(self):
+        DirectObject.DirectObject.__init__(self)
+        
+        # HUD state
+        self.health = 100
+        self.max_health = 100
+        self.mana = 100
+        self.max_mana = 100
+        self.active_weapon = "None"
+        self.active_spells = []
+        
+        # UI elements
+        self.health_orb = None
+        self.mana_orb = None
+        self.health_text = None
+        self.mana_text = None
+        self.weapon_info = None
+        self.spell_indicators = []
+        self.crosshair = None
+        
+        # Initialize HUD
+        self.setup_hud()
+        
+    def setup_hud(self):
+        """Initialize all HUD elements"""
+        print("Setting up gothic HUD...")
+        
+        # Setup health and mana displays
+        self.setup_health_display()
+        self.setup_mana_display()
+        
+        # Setup weapon info
+        self.setup_weapon_display()
+        
+        # Setup spell indicators
+        self.setup_spell_indicators()
+        
+        # Setup crosshair
+        self.setup_crosshair()
+        
+        # Setup debug info (if needed)
+        self.setup_debug_info()
+        
+    def setup_health_display(self):
+        """Setup health orb and text display"""
+        # Health orb background (dark red circle)
+        self.health_orb = DirectFrame(
+            frameColor=(0.4, 0.1, 0.1, 0.8),
+            frameSize=(-0.08, 0.08, -0.08, 0.08),
+            pos=(-1.15, 0, -0.85)
+        )
+        
+        # Health text
+        self.health_text = OnscreenText(
+            text="100",
+            pos=(-1.15, -0.85),
+            scale=0.06,
+            fg=(1, 0.2, 0.2, 1),  # Bright red
+            align=TextNode.ACenter,
+            font=None
+        )
+        
+        # Health label
+        self.health_label = OnscreenText(
+            text="VITA",  # Latin for "life"
+            pos=(-1.15, -0.75),
+            scale=0.04,
+            fg=(0.8, 0.6, 0.6, 1),  # Muted red
+            align=TextNode.ACenter,
+            font=None
+        )
+        
+    def setup_mana_display(self):
+        """Setup mana orb and text display"""
+        # Mana orb background (dark blue circle)
+        self.mana_orb = DirectFrame(
+            frameColor=(0.1, 0.1, 0.4, 0.8),
+            frameSize=(-0.08, 0.08, -0.08, 0.08),
+            pos=(-0.95, 0, -0.85)
+        )
+        
+        # Mana text
+        self.mana_text = OnscreenText(
+            text="100",
+            pos=(-0.95, -0.85),
+            scale=0.06,
+            fg=(0.3, 0.5, 1, 1),  # Bright blue
+            align=TextNode.ACenter,
+            font=None
+        )
+        
+        # Mana label
+        self.mana_label = OnscreenText(
+            text="MANA",
+            pos=(-0.95, -0.75),
+            scale=0.04,
+            fg=(0.6, 0.6, 0.8, 1),  # Muted blue
+            align=TextNode.ACenter,
+            font=None
+        )
+        
+    def setup_weapon_display(self):
+        """Setup weapon information display"""
+        # Weapon frame (bottom right)
+        self.weapon_frame = DirectFrame(
+            frameColor=(0.2, 0.15, 0.1, 0.7),
+            frameSize=(-0.15, 0.15, -0.06, 0.06),
+            pos=(1.1, 0, -0.85)
+        )
+        
+        # Weapon name
+        self.weapon_info = OnscreenText(
+            text="Unarmed",
+            pos=(1.1, -0.85),
+            scale=0.05,
+            fg=(0.9, 0.8, 0.6, 1),  # Gothic gold
+            align=TextNode.ACenter,
+            font=None
+        )
+        
+        # Weapon type label
+        self.weapon_label = OnscreenText(
+            text="WEAPON",
+            pos=(1.1, -0.75),
+            scale=0.03,
+            fg=(0.7, 0.6, 0.4, 1),  # Muted gold
+            align=TextNode.ACenter,
+            font=None
+        )
+        
+    def setup_spell_indicators(self):
+        """Setup spell indicator slots"""
+        # Create spell indicator slots (bottom center)
+        spell_positions = [
+            (-0.15, -0.85),  # Spell slot 1
+            (0, -0.85),      # Spell slot 2
+            (0.15, -0.85)    # Spell slot 3
+        ]
+        
+        for i, pos in enumerate(spell_positions):
+            # Spell slot frame
+            spell_frame = DirectFrame(
+                frameColor=(0.15, 0.1, 0.2, 0.6),
+                frameSize=(-0.04, 0.04, -0.04, 0.04),
+                pos=(pos[0], 0, pos[1])
+            )
+            
+            # Spell slot number
+            spell_number = OnscreenText(
+                text=str(i + 1),
+                pos=(pos[0], pos[1] - 0.06),
+                scale=0.03,
+                fg=(0.6, 0.4, 0.8, 1),  # Purple
+                align=TextNode.ACenter,
+                font=None
+            )
+            
+            self.spell_indicators.append({
+                'frame': spell_frame,
+                'number': spell_number,
+                'active': False
+            })
+            
+    def setup_crosshair(self):
+        """Setup crosshair for aiming"""
+        self.crosshair = OnscreenText(
+            text="+",
+            pos=(0, 0),
+            scale=0.05,
+            fg=(0.8, 0.8, 0.8, 0.7),  # Semi-transparent white
+            align=TextNode.ACenter,
+            font=None
+        )
+        
+    def setup_debug_info(self):
+        """Setup debug information display"""
+        # FPS counter (top left)
+        self.fps_text = OnscreenText(
+            text="FPS: --",
+            pos=(-1.3, 0.9),
+            scale=0.04,
+            fg=(1, 1, 0, 1),  # Yellow
+            align=TextNode.ALeft,
+            font=None
+        )
+        
+        # Position info
+        self.position_text = OnscreenText(
+            text="Pos: (0, 0, 0)",
+            pos=(-1.3, 0.85),
+            scale=0.04,
+            fg=(0.8, 0.8, 0.8, 1),  # Light gray
+            align=TextNode.ALeft,
+            font=None
+        )
+        
+    def update_health(self, health):
+        """Update health display"""
+        self.health = max(0, min(self.max_health, health))
+        health_percentage = (self.health / self.max_health) * 100
+        
+        # Update text
+        self.health_text.setText(f"{int(self.health)}")
+        
+        # Update orb color based on health percentage
+        if health_percentage > 75:
+            color = (0.4, 0.1, 0.1, 0.8)  # Dark red (healthy)
+        elif health_percentage > 50:
+            color = (0.5, 0.2, 0.1, 0.8)  # Orange-red (injured)
+        elif health_percentage > 25:
+            color = (0.6, 0.1, 0.1, 0.8)  # Bright red (wounded)
+        else:
+            color = (0.7, 0.05, 0.05, 0.9)  # Very bright red (critical)
+            
+        self.health_orb['frameColor'] = color
+        
+    def update_mana(self, mana):
+        """Update mana display"""
+        self.mana = max(0, min(self.max_mana, mana))
+        mana_percentage = (self.mana / self.max_mana) * 100
+        
+        # Update text
+        self.mana_text.setText(f"{int(self.mana)}")
+        
+        # Update orb color based on mana percentage
+        if mana_percentage > 75:
+            color = (0.1, 0.1, 0.4, 0.8)  # Dark blue (full)
+        elif mana_percentage > 50:
+            color = (0.1, 0.2, 0.5, 0.8)  # Medium blue
+        elif mana_percentage > 25:
+            color = (0.15, 0.15, 0.6, 0.8)  # Light blue
+        else:
+            color = (0.2, 0.2, 0.7, 0.9)  # Very light blue (low)
+            
+        self.mana_orb['frameColor'] = color
+        
+    def update_weapon_info(self, weapon_name):
+        """Update weapon information display"""
+        self.active_weapon = weapon_name
+        self.weapon_info.setText(weapon_name)
+        
+    def set_spell_active(self, spell_slot, active=True):
+        """Set a spell slot as active or inactive"""
+        if 0 <= spell_slot < len(self.spell_indicators):
+            indicator = self.spell_indicators[spell_slot]
+            indicator['active'] = active
+            
+            if active:
+                # Bright purple for active spell
+                indicator['frame']['frameColor'] = (0.4, 0.2, 0.6, 0.9)
+                indicator['number']['fg'] = (1, 0.6, 1, 1)
+            else:
+                # Dark purple for inactive spell
+                indicator['frame']['frameColor'] = (0.15, 0.1, 0.2, 0.6)
+                indicator['number']['fg'] = (0.6, 0.4, 0.8, 1)
+                
+    def show_spell_cooldown(self, spell_slot, cooldown_time):
+        """Show cooldown timer for a spell"""
+        if 0 <= spell_slot < len(self.spell_indicators):
+            indicator = self.spell_indicators[spell_slot]
+            # Could implement cooldown visual here
+            indicator['number'].setText(f"{cooldown_time:.1f}")
+            
+    def update_debug_info(self, fps, position):
+        """Update debug information"""
+        self.fps_text.setText(f"FPS: {fps:.1f}")
+        self.position_text.setText(f"Pos: ({position.x:.1f}, {position.y:.1f}, {position.z:.1f})")
+        
+    def show_damage_indicator(self, damage_amount):
+        """Show damage taken indicator"""
+        # Create temporary damage text
+        damage_text = OnscreenText(
+            text=f"-{int(damage_amount)}",
+            pos=(0.2, 0.2),
+            scale=0.08,
+            fg=(1, 0.2, 0.2, 1),  # Bright red
+            align=TextNode.ACenter,
+            font=None
+        )
+        
+        # TODO: Animate the damage text fading out
+        # For now, just remove it after a short delay
+        def remove_damage_text():
+            damage_text.destroy()
+            
+        base.taskMgr.doMethodLater(1.0, lambda task: remove_damage_text(), "remove_damage_text")
+        
+    def show_heal_indicator(self, heal_amount):
+        """Show healing indicator"""
+        heal_text = OnscreenText(
+            text=f"+{int(heal_amount)}",
+            pos=(-0.2, 0.2),
+            scale=0.08,
+            fg=(0.2, 1, 0.2, 1),  # Bright green
+            align=TextNode.ACenter,
+            font=None
+        )
+        
+        def remove_heal_text():
+            heal_text.destroy()
+            
+        base.taskMgr.doMethodLater(1.0, lambda task: remove_heal_text(), "remove_heal_text")
+        
+    def show_message(self, message, duration=3.0):
+        """Show a temporary message to the player"""
+        message_text = OnscreenText(
+            text=message,
+            pos=(0, 0.3),
+            scale=0.06,
+            fg=(1, 1, 0.8, 1),  # Light yellow
+            align=TextNode.ACenter,
+            font=None
+        )
+        
+        def remove_message():
+            message_text.destroy()
+            
+        base.taskMgr.doMethodLater(duration, lambda task: remove_message(), "remove_message")
+        
+    def toggle_crosshair(self, show=True):
+        """Show or hide the crosshair"""
+        if show:
+            self.crosshair.show()
+        else:
+            self.crosshair.hide()
+            
+    def set_hud_visibility(self, visible=True):
+        """Show or hide the entire HUD"""
+        elements = [
+            self.health_orb, self.mana_orb, self.health_text, self.mana_text,
+            self.health_label, self.mana_label, self.weapon_frame, self.weapon_info,
+            self.weapon_label, self.crosshair
+        ]
+        
+        for indicator in self.spell_indicators:
+            elements.extend([indicator['frame'], indicator['number']])
+            
+        for element in elements:
+            if element:
+                if visible:
+                    element.show()
+                else:
+                    element.hide()
+                    
+    def update(self, dt):
+        """Update HUD elements every frame"""
+        # Update FPS display
+        fps = globalClock.getAverageFrameRate()
+        
+        # Get player position (would need reference to player controller)
+        # For now, use placeholder
+        position = Vec3(0, 0, 0)
+        
+        self.update_debug_info(fps, position)
+        
+    def cleanup(self):
+        """Cleanup HUD system"""
+        # Destroy all UI elements
+        elements = [
+            self.health_orb, self.mana_orb, self.health_text, self.mana_text,
+            self.health_label, self.mana_label, self.weapon_frame, self.weapon_info,
+            self.weapon_label, self.crosshair, self.fps_text, self.position_text
+        ]
+        
+        for element in elements:
+            if element:
+                element.destroy()
+                
+        for indicator in self.spell_indicators:
+            if indicator['frame']:
+                indicator['frame'].destroy()
+            if indicator['number']:
+                indicator['number'].destroy()
+                
+        self.ignoreAll()

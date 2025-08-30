@@ -1,0 +1,1 @@
+# Assets module - handles game asset loading and management
