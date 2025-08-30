@@ -23,6 +23,7 @@ from player.camera import FirstPersonCamera
 from level.dungeon import DungeonManager
 from level.atmosphere import AtmosphereSystem
 from ui.gothic_hud import GothicHUD
+from ui.main_menu import MainMenu
 from magic.spells import MagicSystem
 from combat.weapons import CombatSystem
 from creatures.ai import CreatureManager
@@ -45,6 +46,7 @@ class DarkFantasyGame(ShowBase):
         # Game state
         self.game_running = True
         self.debug_mode = False
+        self.game_state = "menu"  # "menu" or "playing"
         
         # Initialize core systems
         self.init_graphics()
@@ -145,7 +147,7 @@ class DarkFantasyGame(ShowBase):
         self.atmosphere_system = AtmosphereSystem(self.render)
         
         # Initialize audio system first
-        self.audio_system = AudioSystem(self.render)
+        self.audio_system = AudioSystem(self.render, self.loader)
         
         # Initialize combat and magic systems with audio
         self.magic_system = MagicSystem(self.render, self.collision_traverser, self.audio_system)
@@ -162,10 +164,13 @@ class DarkFantasyGame(ShowBase):
     def init_ui(self):
         """Initialize user interface systems"""
         print("Initializing gothic UI...")
-        
+
+        # Initialize main menu
+        self.main_menu = MainMenu(self)
+
         # Initialize HUD
         self.hud = GothicHUD()
-        
+
         # Debug text (if debug mode enabled)
         if self.debug_mode:
             self.debug_text = OnscreenText(
@@ -190,20 +195,35 @@ class DarkFantasyGame(ShowBase):
         self.accept("mouse1-up", self.player_controller.on_mouse_release)
         
     def start_game(self):
-        """Start the main game loop and load initial level"""
+        """Start the game - show menu first"""
+        print("Starting Dark Fantasy Game...")
+
+        if self.game_state == "menu":
+            # Show main menu
+            self.main_menu.show_menu()
+            print("Main menu displayed. Use arrow keys or WASD to navigate, ENTER to select.")
+        else:
+            # Start actual gameplay
+            self.start_gameplay()
+
+    def start_gameplay(self):
+        """Start the actual gameplay"""
         print("Entering the dark fantasy realm...")
-        
+
         # Load the initial dungeon level
         self.dungeon_manager.load_dungeon("starter_crypt")
-        
+
         # Start the main game loop task
         self.taskMgr.add(self.game_loop_task, "main_game_loop")
-        
+
         # Enable game systems
         self.player_controller.enable()
         self.atmosphere_system.start_effects()
         self.audio_system.start_ambient_atmosphere()
-        
+
+        # Change state to playing
+        self.game_state = "playing"
+
         print("Game initialization complete. Use WASD to move, mouse to look around.")
         print("Press ESC to exit, F1 for debug mode, F11 for fullscreen.")
         
@@ -214,13 +234,19 @@ class DarkFantasyGame(ShowBase):
         if not self.game_running:
             return task.done
             
-        # Update all game systems
-        self.player_controller.update(dt)
-        self.magic_system.update(dt)
-        self.combat_system.update(dt)
-        self.creature_manager.update(dt)
-        self.atmosphere_system.update(dt)
-        self.hud.update(dt)
+        # Update game systems based on current state
+        if self.game_state == "playing":
+            # Update all game systems
+            self.player_controller.update(dt)
+            self.magic_system.update(dt)
+            self.combat_system.update(dt)
+            self.creature_manager.update(dt)
+            self.atmosphere_system.update(dt)
+            self.hud.update(dt)
+        elif self.game_state == "menu":
+            # Update menu
+            if hasattr(self, 'main_menu'):
+                self.main_menu.update(dt)
         
         # Audio system doesn't need regular updates for placeholder implementation
         # In a real implementation, it would update 3D audio positions
@@ -265,12 +291,19 @@ class DarkFantasyGame(ShowBase):
         """Exit the game gracefully"""
         print("Exiting the dark fantasy realm...")
         self.game_running = False
-        
-        # Cleanup systems
-        self.player_controller.disable()
-        self.atmosphere_system.stop_effects()
-        self.audio_system.stop_ambient_sounds()
-        
+
+        # Hide menu if active
+        if hasattr(self, 'main_menu') and self.main_menu.is_active:
+            self.main_menu.hide_menu()
+
+        # Cleanup systems if they exist
+        if hasattr(self, 'player_controller'):
+            self.player_controller.disable()
+        if hasattr(self, 'atmosphere_system'):
+            self.atmosphere_system.stop_effects()
+        if hasattr(self, 'audio_system'):
+            self.audio_system.stop_ambient_sounds()
+
         # Exit application
         sys.exit(0)
         

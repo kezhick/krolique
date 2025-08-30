@@ -17,11 +17,12 @@ class DungeonManager(DirectObject.DirectObject):
     Creates procedural gothic dungeon layouts for the dark fantasy game.
     """
     
-    def __init__(self, render_node, loader):
+    def __init__(self, render_node, loader, asset_manager=None):
         DirectObject.DirectObject.__init__(self)
-        
+
         self.render = render_node
         self.loader = loader
+        self.asset_manager = asset_manager
         
         # Current level data
         self.current_dungeon = None
@@ -127,7 +128,7 @@ class DungeonManager(DirectObject.DirectObject):
         
         # Create floor
         floor_node = self.create_floor_segment(
-            center + Vec3(0, 0, -self.floor_thickness/2),
+            center + Vec3(0, 0, self.floor_thickness/2),
             width, length, self.floor_thickness
         )
         self.floor_segments.append(floor_node)
@@ -163,7 +164,7 @@ class DungeonManager(DirectObject.DirectObject):
         
         # Create ceiling
         ceiling_node = self.create_ceiling_segment(
-            center + Vec3(0, 0, self.wall_height + self.floor_thickness/2),
+            center + Vec3(0, 0, self.wall_height - self.floor_thickness/2),
             width, length, self.floor_thickness
         )
         self.ceiling_segments.append(ceiling_node)
@@ -202,7 +203,12 @@ class DungeonManager(DirectObject.DirectObject):
         floor_node = self.render.attachNewNode(cm.generate())
         floor_node.setPos(position)
         floor_node.setP(-90)  # Rotate to be horizontal
-        floor_node.setColor(0.3, 0.25, 0.2, 1)  # Dark stone color
+
+        # Apply stone floor texture if asset manager is available
+        if self.asset_manager:
+            self.asset_manager.apply_texture_to_node(floor_node, 'stone_floor')
+        else:
+            floor_node.setColor(0.3, 0.25, 0.2, 1)  # Dark stone color fallback
         
         # Create collision geometry
         collision_solid = CollisionBox(Point3(0, 0, 0), width/2, length/2, thickness/2)
@@ -223,7 +229,12 @@ class DungeonManager(DirectObject.DirectObject):
         cm.setFrame(-width/2, width/2, -height/2, height/2)
         wall_node = self.render.attachNewNode(cm.generate())
         wall_node.setPos(position)
-        wall_node.setColor(0.4, 0.35, 0.3, 1)  # Stone wall color
+
+        # Apply stone wall texture if asset manager is available
+        if self.asset_manager:
+            self.asset_manager.apply_texture_to_node(wall_node, 'stone_wall')
+        else:
+            wall_node.setColor(0.4, 0.35, 0.3, 1)  # Stone wall color fallback
         
         # Create collision geometry
         collision_solid = CollisionBox(Point3(0, 0, 0), width/2, depth/2, height/2)
@@ -245,7 +256,12 @@ class DungeonManager(DirectObject.DirectObject):
         ceiling_node = self.render.attachNewNode(cm.generate())
         ceiling_node.setPos(position)
         ceiling_node.setP(90)  # Rotate to be horizontal (upside down)
-        ceiling_node.setColor(0.2, 0.15, 0.1, 1)  # Dark ceiling color
+
+        # Apply stone wall texture if asset manager is available
+        if self.asset_manager:
+            self.asset_manager.apply_texture_to_node(ceiling_node, 'stone_wall')
+        else:
+            ceiling_node.setColor(0.2, 0.15, 0.1, 1)  # Dark ceiling color fallback
         
         self.level_geometry.append(ceiling_node)
         return ceiling_node
@@ -288,7 +304,12 @@ class DungeonManager(DirectObject.DirectObject):
         cm.setFrame(-0.2, 0.2, -0.5, 0.5)
         torch_node = self.render.attachNewNode(cm.generate())
         torch_node.setPos(position)
-        torch_node.setColor(0.6, 0.3, 0.1, 1)  # Bronze/brass color
+
+        # Apply metal texture if asset manager is available
+        if self.asset_manager:
+            self.asset_manager.apply_texture_to_node(torch_node, 'metal')
+        else:
+            torch_node.setColor(0.6, 0.3, 0.1, 1)  # Bronze/brass color fallback
         
         self.level_geometry.append(torch_node)
         return torch_node
@@ -300,7 +321,12 @@ class DungeonManager(DirectObject.DirectObject):
         cm.setFrame(-0.5, 0.5, -self.wall_height/2, self.wall_height/2)
         pillar_node = self.render.attachNewNode(cm.generate())
         pillar_node.setPos(position + Vec3(0, 0, self.wall_height/2))
-        pillar_node.setColor(0.35, 0.3, 0.25, 1)  # Dark stone color
+
+        # Apply stone wall texture if asset manager is available
+        if self.asset_manager:
+            self.asset_manager.apply_texture_to_node(pillar_node, 'stone_wall')
+        else:
+            pillar_node.setColor(0.35, 0.3, 0.25, 1)  # Dark stone color fallback
         
         # Add collision
         collision_solid = CollisionBox(Point3(0, 0, 0), 0.5, 0.5, self.wall_height/2)
@@ -317,7 +343,7 @@ class DungeonManager(DirectObject.DirectObject):
     def get_spawn_position(self):
         """Get a safe spawn position for the player"""
         # Return center of the main chamber
-        return Point3(0, 0, 1)  # 1 unit above the floor
+        return Point3(0, 0, self.floor_thickness + 0.1)  # Just above the floor
         
     def get_dungeon_bounds(self):
         """Get the bounds of the current dungeon"""

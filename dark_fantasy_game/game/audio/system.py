@@ -10,6 +10,8 @@ import random
 import math
 import struct
 import io
+import tempfile
+import os
 
 class AudioSystem(DirectObject.DirectObject):
     """
@@ -17,10 +19,11 @@ class AudioSystem(DirectObject.DirectObject):
     Manages ambient sounds, combat audio, magic effects, and creature noises.
     """
     
-    def __init__(self, render_node):
+    def __init__(self, render_node, loader=None):
         DirectObject.DirectObject.__init__(self)
-        
+
         self.render = render_node
+        self.loader = loader
         
         # Audio categories
         self.ambient_sounds = {}
@@ -472,14 +475,197 @@ class AudioSystem(DirectObject.DirectObject):
         return samples
 
     def create_procedural_sound(self, sound_name, samples):
-        """Create a sound object from samples (placeholder implementation)"""
-        # In a real implementation, this would create an AudioData object
-        # For now, we'll just store the samples for reference
+        """Create a sound object from samples"""
         if not hasattr(self, 'procedural_sounds'):
             self.procedural_sounds = {}
 
-        self.procedural_sounds[sound_name] = samples
+        # Convert samples to WAV data
+        wav_data = self.samples_to_wav(samples)
+
+        # Store both samples and WAV data
+        self.procedural_sounds[sound_name] = {
+            'samples': samples,
+            'wav_data': wav_data
+        }
+
         print(f"Created procedural sound: {sound_name} ({len(samples)} samples)")
+
+    def samples_to_wav(self, samples):
+        """Convert audio samples to WAV format bytes"""
+        import struct
+        import io
+
+        # WAV file parameters
+        sample_rate = 44100
+        num_channels = 1  # Mono
+        bits_per_sample = 16
+        byte_rate = sample_rate * num_channels * bits_per_sample // 8
+        block_align = num_channels * bits_per_sample // 8
+
+        # Convert samples to 16-bit integers
+        int_samples = []
+        for sample in samples:
+            # Clamp sample to [-1, 1] and convert to 16-bit
+            clamped = max(-1.0, min(1.0, sample))
+            int_sample = int(clamped * 32767)
+            int_samples.append(int_sample)
+
+        # Create WAV data
+        wav_data = io.BytesIO()
+
+        # WAV header
+        wav_data.write(b'RIFF')
+        wav_data.write(struct.pack('<I', 36 + len(int_samples) * 2))  # File size
+        wav_data.write(b'WAVE')
+        wav_data.write(b'fmt ')
+        wav_data.write(struct.pack('<I', 16))  # Format chunk size
+        wav_data.write(struct.pack('<H', 1))   # Audio format (PCM)
+        wav_data.write(struct.pack('<H', num_channels))
+        wav_data.write(struct.pack('<I', sample_rate))
+        wav_data.write(struct.pack('<I', byte_rate))
+        wav_data.write(struct.pack('<H', block_align))
+        wav_data.write(struct.pack('<H', bits_per_sample))
+        wav_data.write(b'data')
+        wav_data.write(struct.pack('<I', len(int_samples) * 2))  # Data size
+
+        # Write samples
+        for sample in int_samples:
+            wav_data.write(struct.pack('<h', sample))
+
+        return wav_data.getvalue()
+
+    def play_procedural_sound(self, sound_name, volume=1.0, loop=False):
+        """Play a procedural sound using WAV data"""
+        if not hasattr(self, 'procedural_sounds') or sound_name not in self.procedural_sounds:
+            print(f"Procedural sound '{sound_name}' not found")
+            return None
+
+        try:
+            # Create temporary WAV file
+            wav_data = self.procedural_sounds[sound_name]['wav_data']
+
+            # Create temporary file
+            temp_fd, temp_path = tempfile.mkstemp(suffix='.wav')
+            try:
+                with os.fdopen(temp_fd, 'wb') as temp_file:
+                    temp_file.write(wav_data)
+
+                # Convert Windows path to Unix-style path for Panda3D
+                unix_path = temp_path.replace('\\', '/')
+
+                # Load and play the sound
+                if hasattr(self, 'loader'):
+                    sound = self.loader.loadSfx(unix_path)
+                else:
+                    # Fallback if no loader available
+                    print(f"Could not load procedural sound '{sound_name}' - no loader available")
+                    return None
+
+                if sound:
+                    sound.setVolume(volume * self.master_volume)
+                    if loop:
+                        sound.setLoop(True)
+                    sound.play()
+
+                    # Store reference to prevent garbage collection
+                    if not hasattr(self, 'active_procedural_sounds'):
+                        self.active_procedural_sounds = []
+                    self.active_procedural_sounds.append((sound, temp_path))
+
+                    return f"procedural_{sound_name}"
+                else:
+                    print(f"Failed to create sound from procedural data: {sound_name}")
+
+            finally:
+                # Clean up temporary file after a delay
+                def cleanup_temp_file():
+                    try:
+                        if os.path.exists(temp_path):
+                            os.unlink(temp_path)
+                    except:
+                        pass  # Ignore cleanup errors
+
+                # Schedule cleanup after sound should finish (plus buffer)
+                try:
+                    import base
+                    base.taskMgr.doMethodLater(10.0, lambda task: cleanup_temp_file(), f"cleanup_{sound_name}")
+                except:
+                    # If base is not available, just cleanup immediately
+                    cleanup_temp_file()
+
+        except Exception as e:
+            print(f"Error playing procedural sound '{sound_name}': {e}")
+            return None
+
+    def play_procedural_3d_sound(self, sound_name, position, volume=1.0):
+        """Play a procedural 3D sound using WAV data"""
+        if not hasattr(self, 'procedural_sounds') or sound_name not in self.procedural_sounds:
+            print(f"Procedural sound '{sound_name}' not found")
+            return None
+
+        try:
+            # Create temporary WAV file
+            wav_data = self.procedural_sounds[sound_name]['wav_data']
+
+            # Create temporary file
+            temp_fd, temp_path = tempfile.mkstemp(suffix='.wav')
+            try:
+                with os.fdopen(temp_fd, 'wb') as temp_file:
+                    temp_file.write(wav_data)
+
+                # Load and play the sound
+                if hasattr(self, 'loader'):
+                    sound = self.loader.loadSfx(temp_path)
+                else:
+                    print(f"Could not load procedural sound '{sound_name}' - no loader available")
+                    return None
+
+                if sound:
+                    # Calculate distance-based volume
+                    if hasattr(self, 'render') and hasattr(self, 'camera'):
+                        try:
+                            import base
+                            camera_pos = base.camera.getPos()
+                            distance = (position - camera_pos).length()
+                            distance_volume = self.calculate_distance_volume(distance)
+                            final_volume = volume * distance_volume * self.master_volume
+                        except:
+                            final_volume = volume * self.master_volume
+                    else:
+                        final_volume = volume * self.master_volume
+
+                    sound.setVolume(final_volume)
+                    sound.play()
+
+                    # Store reference to prevent garbage collection
+                    if not hasattr(self, 'active_procedural_sounds'):
+                        self.active_procedural_sounds = []
+                    self.active_procedural_sounds.append((sound, temp_path))
+
+                    return f"procedural_3d_{sound_name}"
+                else:
+                    print(f"Failed to create sound from procedural data: {sound_name}")
+
+            finally:
+                # Clean up temporary file after a delay
+                def cleanup_temp_file():
+                    try:
+                        if os.path.exists(temp_path):
+                            os.unlink(temp_path)
+                    except:
+                        pass  # Ignore cleanup errors
+
+                # Schedule cleanup after sound should finish (plus buffer)
+                try:
+                    import base
+                    base.taskMgr.doMethodLater(10.0, lambda task: cleanup_temp_file(), f"cleanup_{sound_name}")
+                except:
+                    # If base is not available, just cleanup immediately
+                    cleanup_temp_file()
+
+        except Exception as e:
+            print(f"Error playing procedural 3D sound '{sound_name}': {e}")
+            return None
         
     def play_ambient_sound(self, sound_name, loop=True, volume=None):
         """Play ambient background sounds"""
@@ -488,8 +674,7 @@ class AudioSystem(DirectObject.DirectObject):
         # Try procedural sound first
         if hasattr(self, 'procedural_sounds') and sound_name in self.procedural_sounds:
             print(f"Playing procedural ambient sound: {sound_name} (volume: {volume}, loop: {loop})")
-            # In a real implementation, this would play the procedural audio data
-            return f"procedural_ambient_{sound_name}"
+            return self.play_procedural_sound(sound_name, volume, loop)
         elif sound_name in self.ambient_sounds:
             print(f"Playing ambient sound: {sound_name} (volume: {volume}, loop: {loop})")
             # In a real implementation, this would load and play the file
@@ -505,7 +690,7 @@ class AudioSystem(DirectObject.DirectObject):
         # Try procedural sound first
         if hasattr(self, 'procedural_sounds') and sound_name in self.procedural_sounds:
             print(f"Playing procedural 3D sound: {sound_name} at {position} (volume: {volume:.2f})")
-            return f"procedural_3d_{sound_category}_{sound_name}"
+            return self.play_procedural_3d_sound(sound_name, position, volume)
         else:
             sound_dict = self.get_sound_category(sound_category)
             if sound_name not in sound_dict:
