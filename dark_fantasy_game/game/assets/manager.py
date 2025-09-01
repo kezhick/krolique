@@ -93,8 +93,18 @@ class AssetManager(DirectObject.DirectObject):
         shadow_texture = self.create_shadow_texture('shadow', (0.2, 0.1, 0.3, 0.7))
         self.textures['shadow'] = shadow_texture
 
-        print(f"Created {len(self.textures)} procedural placeholder textures")
+        # Новые материалы
+        brick_texture = self.create_brick_texture('brick', (0.6, 0.2, 0.1, 1))
+        self.textures['brick'] = brick_texture
 
+        fabric_texture = self.create_fabric_texture('fabric', (0.3, 0.3, 0.4, 1))
+        self.textures['fabric'] = fabric_texture
+
+        leather_texture = self.create_leather_texture('leather', (0.4, 0.2, 0.1, 1))
+        self.textures['leather'] = leather_texture
+ 
+        print(f"Created {len(self.textures)} procedural placeholder textures")
+ 
         # Generate normal maps for enhanced lighting
         self.generate_normal_maps()
 
@@ -117,6 +127,16 @@ class AssetManager(DirectObject.DirectObject):
         metal_normal = self.create_metal_normal_map()
         self.textures['metal_normal'] = metal_normal
 
+        # Карты нормалей для новых материалов
+        brick_normal = self.create_brick_normal_map()
+        self.textures['brick_normal'] = brick_normal
+
+        fabric_normal = self.create_fabric_normal_map()
+        self.textures['fabric_normal'] = fabric_normal
+
+        leather_normal = self.create_leather_normal_map()
+        self.textures['leather_normal'] = leather_normal
+ 
         print("Normal maps generated")
 
     def generate_particle_textures(self):
@@ -606,8 +626,12 @@ class AssetManager(DirectObject.DirectObject):
         self.textures['staff_elder'] = self.generate_staff_texture('elder')
         self.textures['staff_ash'] = self.generate_staff_texture('ash')
         self.textures['staff_crystal'] = self.generate_staff_texture('crystal')
+
+        # Новые текстуры оружия
+        self.textures['sword_ornate'] = self.generate_ornate_sword_texture()
+        self.textures['staff_runic'] = self.generate_runic_staff_texture()
         
-        print(f"Generated {9} procedural weapon textures")
+        print(f"Generated {11} procedural weapon textures")
         
     def generate_sword_texture(self, sword_type):
         """Generate procedural sword texture with material-specific properties"""
@@ -1779,7 +1803,55 @@ class AssetManager(DirectObject.DirectObject):
         return self.sounds.get(sound_name, None)
         
     def apply_texture_to_node(self, node, texture_name):
-        """Apply a texture to a node"""
+        """Apply a texture to a node with sensible defaults and optional normal map"""
+        if not node or texture_name not in self.textures:
+            return False
+
+        # Base texture
+        base_tex = self.textures[texture_name]
+        node.setTexture(base_tex, 1)
+
+        # Choose UV tiling by material type for better detail
+        uv_scale_map = {
+            'stone_wall': (4.0, 4.0),
+            'stone_floor': (4.0, 4.0),
+            'gothic_stone': (3.0, 3.0),
+            'wood': (2.0, 2.0),
+            'metal': (1.0, 1.0),
+            'parchment': (1.0, 1.0),
+            'brick': (4.0, 4.0),
+            'fabric': (3.0, 3.0),
+            'leather': (2.0, 2.0),
+        }
+        uvs = uv_scale_map.get(texture_name, (1.5, 1.5))
+        try:
+            # Scale the default texture stage UVs
+            node.setTexScale(TextureStage.getDefault(), uvs[0], uvs[1])
+        except Exception:
+            pass
+
+        # Apply normal map when available for extra detail (stone/wood/metal)
+        normal_candidates = {
+            'stone_wall': 'stone_wall_normal',
+            'gothic_stone': 'stone_wall_normal',
+            'wood': 'wood_normal',
+            'metal': 'metal_normal',
+            'brick': 'brick_normal',
+            'fabric': 'fabric_normal',
+            'leather': 'leather_normal',
+        }
+        normal_key = normal_candidates.get(texture_name)
+        if normal_key and normal_key in self.textures:
+            try:
+                ts_normal = TextureStage('ts_normal')
+                ts_normal.setMode(TextureStage.MNormal)
+                node.setTexture(ts_normal, self.textures[normal_key])
+            except Exception:
+                # Normal mapping requires shader generator support; fail softly
+                pass
+
+        return True
+
     def test_cyrillic_generation(self):
         """Test function to verify procedural Cyrillic character generation"""
         print("Testing procedural Cyrillic character generation...")
@@ -1827,3 +1899,214 @@ class AssetManager(DirectObject.DirectObject):
         self.sounds.clear()
         
         self.ignoreAll()
+
+    def create_brick_texture(self, name, base_color):
+        """Create a brick texture with a repeating pattern"""
+        image = PNMImage(256, 256)
+        brick_width, brick_height = 64, 32
+        mortar_size = 4
+
+        for y in range(256):
+            for x in range(256):
+                row = y // brick_height
+                brick_x = x
+                if row % 2 == 1:
+                    brick_x += brick_width // 2
+
+                in_mortar_x = (brick_x % brick_width) < mortar_size
+                in_mortar_y = (y % brick_height) < mortar_size
+
+                if in_mortar_x or in_mortar_y:
+                    # Mortar
+                    r, g, b = 0.5, 0.5, 0.5
+                else:
+                    # Brick
+                    noise = self.perlin_noise(x * 0.1, y * 0.1, 'brick_noise') * 0.1
+                    r = base_color[0] + noise
+                    g = base_color[1] + noise
+                    b = base_color[2] + noise
+                
+                r = min(1.0, max(0.0, r))
+                g = min(1.0, max(0.0, g))
+                b = min(1.0, max(0.0, b))
+                image.setXel(x, y, r, g, b)
+
+        texture = Texture(name)
+        texture.load(image)
+        return texture
+
+    def create_brick_normal_map(self):
+        """Create a normal map for the brick texture"""
+        image = PNMImage(256, 256)
+        brick_width, brick_height = 64, 32
+        mortar_size = 4
+
+        for y in range(256):
+            for x in range(256):
+                row = y // brick_height
+                brick_x = x
+                if row % 2 == 1:
+                    brick_x += brick_width // 2
+                
+                in_mortar_x = (brick_x % brick_width) < mortar_size
+                in_mortar_y = (y % brick_height) < mortar_size
+
+                if in_mortar_x or in_mortar_y:
+                    nx, ny, nz = 0.5, 0.5, 1.0 # Flat mortar
+                else:
+                    # Rounded brick surface
+                    px = (brick_x % brick_width - brick_width / 2) / (brick_width / 2)
+                    py = (y % brick_height - brick_height / 2) / (brick_height / 2)
+                    nx = 0.5 - px * 0.3
+                    ny = 0.5 - py * 0.3
+                    nz = 0.8
+                
+                nx = min(1.0, max(0.0, nx))
+                ny = min(1.0, max(0.0, ny))
+                nz = min(1.0, max(0.0, nz))
+                image.setXel(x, y, nx, ny, nz)
+
+        texture = Texture('brick_normal')
+        texture.load(image)
+        return texture
+
+    def create_fabric_texture(self, name, base_color):
+        """Create a fabric texture with a woven pattern"""
+        image = PNMImage(128, 128)
+        for y in range(128):
+            for x in range(128):
+                # Woven pattern
+                pattern = (math.sin(x * 0.5) + math.cos(y * 0.5)) * 0.1
+                noise = self.perlin_noise(x * 0.2, y * 0.2, 'fabric_noise') * 0.05
+                
+                r = base_color[0] + pattern + noise
+                g = base_color[1] + pattern + noise
+                b = base_color[2] + pattern + noise
+
+                r = min(1.0, max(0.0, r))
+                g = min(1.0, max(0.0, g))
+                b = min(1.0, max(0.0, b))
+                image.setXel(x, y, r, g, b)
+
+        texture = Texture(name)
+        texture.load(image)
+        return texture
+
+    def create_fabric_normal_map(self):
+        """Create a normal map for the fabric texture"""
+        image = PNMImage(128, 128)
+        for y in range(128):
+            for x in range(128):
+                # Woven normal pattern
+                nx = 0.5 + math.cos(x * 0.5) * 0.2
+                ny = 0.5 + math.sin(y * 0.5) * 0.2
+                nz = 0.9
+
+                nx = min(1.0, max(0.0, nx))
+                ny = min(1.0, max(0.0, ny))
+                nz = min(1.0, max(0.0, nz))
+                image.setXel(x, y, nx, ny, nz)
+
+        texture = Texture('fabric_normal')
+        texture.load(image)
+        return texture
+
+    def create_leather_texture(self, name, base_color):
+        """Create a leather texture with a grainy surface"""
+        image = PNMImage(256, 256)
+        for y in range(256):
+            for x in range(256):
+                noise = self.perlin_noise(x * 0.1, y * 0.1, 'leather_noise') * 0.15
+                crease = self.perlin_noise(x * 0.02, y * 0.02, 'leather_crease') * 0.1
+                
+                r = base_color[0] + noise - crease
+                g = base_color[1] + noise - crease
+                b = base_color[2] + noise - crease
+
+                r = min(1.0, max(0.0, r))
+                g = min(1.0, max(0.0, g))
+                b = min(1.0, max(0.0, b))
+                image.setXel(x, y, r, g, b)
+
+        texture = Texture(name)
+        texture.load(image)
+        return texture
+
+    def create_leather_normal_map(self):
+        """Create a normal map for the leather texture"""
+        image = PNMImage(256, 256)
+        for y in range(256):
+            for x in range(256):
+                noise1 = self.perlin_noise(x * 0.1, y * 0.1, 'leather_norm_n1')
+                noise2 = self.perlin_noise(y * 0.1, x * 0.1, 'leather_norm_n2')
+                
+                nx = 0.5 + noise1 * 0.3
+                ny = 0.5 + noise2 * 0.3
+                nz = 0.8
+
+                nx = min(1.0, max(0.0, nx))
+                ny = min(1.0, max(0.0, ny))
+                nz = min(1.0, max(0.0, nz))
+                image.setXel(x, y, nx, ny, nz)
+
+        texture = Texture('leather_normal')
+        texture.load(image)
+        return texture
+
+    def generate_ornate_sword_texture(self):
+        """Generate a detailed texture for an ornate sword"""
+        image = PNMImage(512, 512)
+        base_color = (0.7, 0.75, 0.8, 1.0) # Polished steel
+
+        for y in range(512):
+            for x in range(512):
+                r, g, b = base_color[0], base_color[1], base_color[2]
+                
+                # Blade fuller (center groove)
+                if 240 < x < 272:
+                    r, g, b = r*0.8, g*0.8, b*0.8
+
+                # Gold inlay (runic pattern)
+                if 100 < y < 412 and (200 < x < 220 or 292 < x < 312):
+                    rune_noise = self.perlin_noise(y * 0.1, x * 0.2, 'sword_rune')
+                    if rune_noise > 0.3:
+                        r, g, b = 0.8, 0.6, 0.2 # Gold
+                
+                r = min(1.0, max(0.0, r))
+                g = min(1.0, max(0.0, g))
+                b = min(1.0, max(0.0, b))
+                image.setXel(x, y, r, g, b)
+        
+        texture = Texture('sword_ornate')
+        texture.load(image)
+        return texture
+
+    def generate_runic_staff_texture(self):
+        """Generate a detailed texture for a runic staff"""
+        image = PNMImage(256, 1024)
+        wood_color = (0.3, 0.15, 0.05, 1.0) # Dark wood
+        rune_color = (0.5, 0.8, 1.0) # Glowing blue
+
+        for y in range(1024):
+            for x in range(256):
+                # Wood grain
+                grain = self.perlin_noise(x * 0.1, y * 0.01, 'staff_grain') * 0.1
+                r, g, b = wood_color[0] + grain, wood_color[1] + grain, wood_color[2] + grain
+
+                # Glowing runes
+                if 100 < x < 156:
+                    rune_pattern = self.perlin_noise(y * 0.05, x * 0.1, 'staff_rune')
+                    if rune_pattern > 0.4:
+                        glow = (rune_pattern - 0.4) * 2.0
+                        r = r * (1-glow) + rune_color[0] * glow
+                        g = g * (1-glow) + rune_color[1] * glow
+                        b = b * (1-glow) + rune_color[2] * glow
+
+                r = min(1.0, max(0.0, r))
+                g = min(1.0, max(0.0, g))
+                b = min(1.0, max(0.0, b))
+                image.setXel(x, y, r, g, b)
+
+        texture = Texture('staff_runic')
+        texture.load(image)
+        return texture

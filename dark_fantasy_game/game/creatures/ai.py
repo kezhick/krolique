@@ -158,13 +158,14 @@ class CreatureManager(DirectObject.DirectObject):
     Handles spawning, updating, and creature interactions with the player.
     """
     
-    def __init__(self, render_node, collision_traverser, player_controller, audio_system=None):
+    def __init__(self, render_node, collision_traverser, player_controller, audio_system=None, asset_manager=None):
         DirectObject.DirectObject.__init__(self)
         
         self.render = render_node
         self.collision_traverser = collision_traverser
         self.player_controller = player_controller
         self.audio_system = audio_system
+        self.asset_manager = asset_manager  # Optional: provides models/textures for creatures
         
         # Active creatures
         self.creatures = []
@@ -179,27 +180,20 @@ class CreatureManager(DirectObject.DirectObject):
         print("Creature AI system initialized")
         
         # Spawn some initial creatures for testing
-        self.spawn_initial_creatures()
+        # self.spawn_initial_creatures()
         
     def spawn_initial_creatures(self):
-        """Spawn initial creatures for testing"""
-        # Spawn a few creatures around the starting area
+        """Spawn initial creatures for testing - reduced for better balance"""
+        # Spawn just a couple creatures around the starting area for better balance
         spawn_positions = [
-            Point3(10, 10, 0),
-            Point3(-10, 10, 0),
-            Point3(10, -10, 0),
-            Point3(-10, -10, 0),
-            Point3(15, 0, 0)
+            Point3(12, 8, 0),
+            Point3(-8, -12, 0)
         ]
-        
-        creature_types = [SkeletonWarrior, Ghoul, ShadowWraith]
-        
+
+        creature_types = [SkeletonWarrior, Ghoul]
+
         for i, pos in enumerate(spawn_positions):
-            if i < len(creature_types):
-                creature_class = creature_types[i % len(creature_types)]
-            else:
-                creature_class = random.choice(creature_types)
-                
+            creature_class = creature_types[i % len(creature_types)]
             creature = self.spawn_creature(creature_class, pos)
             if creature:
                 print(f"Spawned {creature.creature_type.value} at {pos}")
@@ -217,9 +211,26 @@ class CreatureManager(DirectObject.DirectObject):
         
     def create_creature_visual(self, creature):
         """Create visual representation for a creature"""
-        # Create simple visual based on creature type
-        cm = CardMaker(f"creature_{creature.creature_type.value}")
+        # Prefer models/textures from AssetManager if available
+        if self.asset_manager:
+            model_key_by_type = {
+                CreatureType.SKELETON: 'skeleton',
+                CreatureType.GHOUL: 'ghoul',
+                CreatureType.SHADOW_WRAITH: 'wraith',
+                CreatureType.UNDEAD_KNIGHT: 'knight',
+                CreatureType.DARK_SORCERER: 'sorcerer',
+            }
+            key = model_key_by_type.get(creature.creature_type)
+            model = self.asset_manager.get_model(key) if key else None
+            if model:
+                # The get_model returns a detached copy; attach and configure
+                model.reparentTo(self.render)
+                model.setPos(creature.position)
+                model.setBillboardPointEye()
+                return model
         
+        # Fallback: simple colored quad if AssetManager not available
+        cm = CardMaker(f"creature_{creature.creature_type.value}")
         if creature.creature_type == CreatureType.SKELETON:
             cm.setFrame(-0.5, 0.5, -1.0, 1.0)
             color = (0.9, 0.9, 0.8, 1)  # Bone white
@@ -238,12 +249,11 @@ class CreatureManager(DirectObject.DirectObject):
         else:
             cm.setFrame(-0.5, 0.5, -1.0, 1.0)
             color = (0.5, 0.5, 0.5, 1)  # Default gray
-            
+        
         creature_node = self.render.attachNewNode(cm.generate())
         creature_node.setPos(creature.position)
         creature_node.setColor(color)
-        creature_node.setBillboardPointEye()  # Always face camera
-        
+        creature_node.setBillboardPointEye()
         return creature_node
         
     def update(self, dt):

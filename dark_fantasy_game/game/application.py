@@ -47,7 +47,7 @@ class DarkFantasyGame(ShowBase):
         # Game state
         self.game_running = True
         self.debug_mode = False
-        self.game_state = "loading"  # "menu", "loading", or "playing"
+        self.game_state = "menu"  # "menu", "loading", or "playing"
         
         # Initialize core systems
         self.init_graphics()
@@ -154,7 +154,8 @@ class DarkFantasyGame(ShowBase):
                 self.render,
                 self.collision_traverser,
                 self.player_controller,
-                self.audio_system
+                self.audio_system,
+                self.asset_manager
             )
 
             # Initialize combat and magic systems with audio and references
@@ -200,9 +201,8 @@ class DarkFantasyGame(ShowBase):
         self.accept("f1", self.toggle_debug)
         self.accept("f11", self.toggle_fullscreen)
         
-        # Accept mouse events for camera control
-        self.accept("mouse1", self.player_controller.on_mouse_click)
-        self.accept("mouse1-up", self.player_controller.on_mouse_release)
+        # Mouse events are handled by player controller when enabled
+        # No need to accept mouse1 here to avoid conflicts
         
     def start_game(self):
         """Start the game - show menu first"""
@@ -219,6 +219,10 @@ class DarkFantasyGame(ShowBase):
     def start_gameplay(self):
         """Start the actual gameplay with loading screen"""
         print("Entering the dark fantasy realm...")
+
+        # Reset systems for new game
+        if hasattr(self, 'creature_manager') and self.creature_manager:
+            self.creature_manager.cleanup()
 
         # Change to loading state
         self.game_state = "loading"

@@ -494,6 +494,14 @@ class MainMenu(DirectObject.DirectObject):
             # Check if click is on a menu option
             self.check_menu_click(mouse_pos)
 
+            # Prevent multiple rapid clicks
+            import time
+            self.last_click_time = getattr(self, 'last_click_time', 0)
+            current_time = time.time()
+            if current_time - self.last_click_time < 0.2:  # 200ms cooldown
+                return
+            self.last_click_time = current_time
+
     def handle_mouse_release(self):
         """Handle mouse release events in menu"""
         print("DEBUG: Mouse release detected in main menu")
@@ -512,11 +520,19 @@ class MainMenu(DirectObject.DirectObject):
             pos = start_y + (i * spacing)
             option_positions.append(pos)
 
+        # Debug: print mouse position and option positions
+        print(f"DEBUG: Mouse Y: {mouse_y}")
         for i, pos in enumerate(option_positions):
-            # Larger tolerance for easier clicking
-            if abs(mouse_y - pos) < 0.1:  # Increased tolerance
+            print(f"DEBUG: Option {i} ({self.menu_options[i]}) at Y: {pos}")
+
+        for i, pos in enumerate(option_positions):
+            # Reduced tolerance for more precise clicking
+            if abs(mouse_y - pos) < 0.08:  # More precise tolerance
+                print(f"DEBUG: Clicked on option {i}: {self.menu_options[i]}")
                 self.select_option(i)
                 return
+
+        print("DEBUG: No menu option clicked")
 
     def update(self, dt):
         """Update menu (called from main game loop)"""

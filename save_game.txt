@@ -1,4 +1,4 @@
 game_saved
-health:0
-mana:55
-timestamp:1756571308.9062262
+health:100
+mana:83.74739200000002
+timestamp:1756756500.1039448

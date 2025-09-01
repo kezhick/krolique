@@ -587,7 +587,10 @@ class AudioSystem(DirectObject.DirectObject):
 
                 # Load and play the sound
                 if hasattr(self, 'loader'):
-                    sound = self.loader.loadSfx(unix_path)
+                    panda_path = temp_path.replace(os.sep, '/')
+                    if not panda_path.startswith('/'):
+                        panda_path = '/' + panda_path.replace(':', '')
+                    sound = self.loader.loadSfx(panda_path)
                 else:
                     # Fallback if no loader available
                     print(f"Could not load procedural sound '{sound_name}' - no loader available")
@@ -652,7 +655,10 @@ class AudioSystem(DirectObject.DirectObject):
 
                 # Load and play the sound
                 if hasattr(self, 'loader'):
-                    sound = self.loader.loadSfx(temp_path)
+                    panda_path = temp_path.replace(os.sep, '/')
+                    if not panda_path.startswith('/'):
+                        panda_path = '/' + panda_path.replace(':', '')
+                    sound = self.loader.loadSfx(panda_path)
                 else:
                     print(f"Could not load procedural sound '{sound_name}' - no loader available")
                     return None

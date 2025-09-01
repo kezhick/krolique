@@ -147,13 +147,22 @@ class PlayerController(DirectObject.DirectObject):
         """Enable player controller"""
         self.enabled = True
         self.camera_system.enable_mouse_look()
+
+        # Accept mouse events only when controller is enabled
+        self.accept("mouse1", self.cast_primary_spell)
+        self.accept("mouse3", self.cast_secondary_spell)
+
         print("Player controller enabled - use WASD to move, mouse to look")
-        
+
     def disable(self):
         """Disable player controller"""
         self.enabled = False
         self.camera_system.disable_mouse_look()
-        
+
+        # Ignore mouse events when controller is disabled
+        self.ignore("mouse1")
+        self.ignore("mouse3")
+
         # Reset all keys
         for key in self.key_map:
             self.key_map[key] = False

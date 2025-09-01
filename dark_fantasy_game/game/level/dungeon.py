@@ -5,7 +5,7 @@ Handles loading and management of gothic dungeon levels, environmental objects, 
 
 from panda3d.core import (
     Vec3, Point3, CollisionNode, CollisionBox, CollisionPlane,
-    Plane, BitMask32, CardMaker, PNMImage, Texture, CollisionHandler
+    Plane, BitMask32, CardMaker, PNMImage, Texture, CollisionHandler, TextureStage
 )
 from direct.showbase import DirectObject
 import random
@@ -104,6 +104,11 @@ class DungeonManager(DirectObject.DirectObject):
         # Add gothic details
         self.add_torch_holders()
         self.add_stone_pillars()
+        # New atmospheric/decorative elements
+        # self.add_sarcophagi()
+        # self.add_altars()
+        # self.add_chains()
+        # self.add_grates()
         
     def generate_haunted_halls(self):
         """Generate a more complex haunted halls level"""
@@ -369,6 +374,156 @@ class DungeonManager(DirectObject.DirectObject):
         self.level_geometry.append(pillar_node)
         return pillar_node
         
+    def add_sarcophagi(self):
+        """Add sarcophagi to the crypt side rooms"""
+        print("Adding ancient sarcophagi...")
+        positions = [
+            Point3(25, 0, self.floor_thickness),   # right room center
+            Point3(-25, 0, self.floor_thickness)   # left room center
+        ]
+        for pos in positions:
+            sarc = self.create_sarcophagus(pos)
+            self.environmental_objects.append(sarc)
+
+    def create_sarcophagus(self, position):
+        """Create a simple sarcophagus using a box with stone texture"""
+        cm = CardMaker("sarcophagus")
+        cm.setFrame(-1.2, 1.2, -0.5, 0.5)  # top view dimensions
+        top = self.render.attachNewNode(cm.generate())
+        top.setPos(position + Vec3(0, 0, 0.6))
+        top.setP(-90)
+        if self.asset_manager:
+            self.asset_manager.apply_texture_to_node(top, 'stone_wall')
+        else:
+            top.setColor(0.35, 0.32, 0.3, 1)
+
+        # Lid highlight
+        lid_cm = CardMaker("sarcophagus_lid")
+        lid_cm.setFrame(-1.0, 1.0, -0.3, 0.3)
+        lid = top.attachNewNode(lid_cm.generate())
+        lid.setPos(0, 0.01, 0.02)
+        if self.asset_manager:
+            self.asset_manager.apply_texture_to_node(lid, 'gothic_stone')
+        else:
+            lid.setColor(0.4, 0.36, 0.32, 1)
+
+        # Collision
+        collision = CollisionBox(Point3(0, 0, 0), 1.2, 0.5, 0.6)
+        col_node = CollisionNode('sarcophagus')
+        col_node.addSolid(collision)
+        col_node.setIntoCollideMask(BitMask32.bit(0))
+        top.attachNewNode(col_node)
+
+        self.level_geometry.append(top)
+        return top
+
+    def add_altars(self):
+        """Add small altars with candles near the chamber center"""
+        print("Adding ritual altars...")
+        altar_positions = [
+            Point3(6, 6, self.floor_thickness),
+            Point3(-6, 6, self.floor_thickness),
+            Point3(6, -6, self.floor_thickness),
+            Point3(-6, -6, self.floor_thickness),
+        ]
+        for pos in altar_positions:
+            altar = self.create_altar(pos)
+            self.environmental_objects.append(altar)
+
+    def create_altar(self, position):
+        """Create a simple altar block with metal accents"""
+        cm = CardMaker("altar_base")
+        cm.setFrame(-0.8, 0.8, -0.4, 0.4)
+        base = self.render.attachNewNode(cm.generate())
+        base.setPos(position + Vec3(0, 0, 0.5))
+        base.setP(-90)
+        if self.asset_manager:
+            self.asset_manager.apply_texture_to_node(base, 'gothic_stone')
+        else:
+            base.setColor(0.28, 0.26, 0.24, 1)
+
+        # Metal trim
+        trim_cm = CardMaker("altar_trim")
+        trim_cm.setFrame(-0.85, 0.85, -0.45, -0.35)
+        trim1 = base.attachNewNode(trim_cm.generate())
+        if self.asset_manager:
+            self.asset_manager.apply_texture_to_node(trim1, 'metal')
+        else:
+            trim1.setColor(0.55, 0.5, 0.45, 1)
+        trim2 = base.attachNewNode(trim_cm.generate())
+        trim2.setZ(0.8)
+        if self.asset_manager:
+            self.asset_manager.apply_texture_to_node(trim2, 'metal')
+        else:
+            trim2.setColor(0.55, 0.5, 0.45, 1)
+
+        # Simple candle quads
+        candle_cm = CardMaker("candle")
+        candle_cm.setFrame(-0.05, 0.05, -0.1, 0.1)
+        for offset in [(0.4, 0.0), (-0.4, 0.0), (0.0, 0.25)]:
+            c = base.attachNewNode(candle_cm.generate())
+            c.setPos(offset[0], 0.02, 0.15 + offset[1])
+            c.setBillboardPointEye()
+            c.setColor(1.0, 0.95, 0.8, 1.0)
+
+        self.level_geometry.append(base)
+        return base
+
+    def add_chains(self):
+        """Add hanging chains on walls for ambience"""
+        print("Adding wall chains...")
+        chain_positions = [
+            Point3(0, 9.6, 2.5), Point3(-6, 9.6, 2.2), Point3(6, 9.6, 2.2),  # north wall
+            Point3(0, -9.6, 2.5), Point3(-6, -9.6, 2.2), Point3(6, -9.6, 2.2),  # south wall
+        ]
+        for pos in chain_positions:
+            ch = self.create_chain(pos)
+            self.environmental_objects.append(ch)
+
+    def create_chain(self, position):
+        """Create a simple chain as a vertical strip"""
+        cm = CardMaker("chain")
+        cm.setFrame(-0.05, 0.05, -0.8, 0.8)
+        chain = self.render.attachNewNode(cm.generate())
+        chain.setPos(position)
+        if self.asset_manager:
+            self.asset_manager.apply_texture_to_node(chain, 'metal')
+        else:
+            chain.setColor(0.6, 0.6, 0.7, 1)
+        self.level_geometry.append(chain)
+        return chain
+
+    def add_grates(self):
+        """Add floor grates in corridors for variety"""
+        print("Adding floor grates...")
+        grate_positions = [
+            Point3(16.25, 0, self.floor_thickness + 0.001),
+            Point3(-16.25, 0, self.floor_thickness + 0.001),
+        ]
+        for pos in grate_positions:
+            g = self.create_floor_grate(pos)
+            self.environmental_objects.append(g)
+
+    def create_floor_grate(self, position):
+        """Create a simple floor grate quad"""
+        cm = CardMaker("floor_grate")
+        cm.setFrame(-1.0, 1.0, -1.0, 1.0)
+        grate = self.render.attachNewNode(cm.generate())
+        grate.setPos(position)
+        grate.setP(-90)
+        # Use metal texture; simulate grid by scaling UVs
+        if self.asset_manager:
+            self.asset_manager.apply_texture_to_node(grate, 'metal')
+            try:
+                grate.setTexScale(TextureStage.getDefault(), 8.0, 8.0)
+            except Exception:
+                pass
+        else:
+            grate.setColor(0.45, 0.45, 0.5, 1)
+
+        self.level_geometry.append(grate)
+        return grate
+
     def get_spawn_position(self):
         """Get a safe spawn position for the player"""
         # Return center of the main chamber with proper height for player collision sphere
