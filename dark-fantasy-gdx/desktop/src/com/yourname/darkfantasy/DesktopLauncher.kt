@@ -1,0 +1,14 @@
+package com.yourname.darkfantasy
+
+import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Application
+import com.badlogic.gdx.backends.lwjgl3.Lwjgl3ApplicationConfiguration
+
+fun main() {
+    val config = Lwjgl3ApplicationConfiguration().apply {
+        setTitle("Dark Fantasy Game [LibGDX]")
+        setWindowedMode(1280, 720)
+        useVsync(true)
+        setForegroundFPS(60)
+    }
+    Lwjgl3Application(DarkFantasyGame(), config)
+}
