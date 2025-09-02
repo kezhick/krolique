@@ -9,6 +9,7 @@ from panda3d.core import (
 )
 from direct.showbase import DirectObject
 import math
+import os
 from config.manager import ConfigManager
 
 class PlayerController(DirectObject.DirectObject):
@@ -27,7 +28,8 @@ class PlayerController(DirectObject.DirectObject):
         self.combat_system = combat_system
         
         # Load controls from config
-        self.config_manager = ConfigManager('dark_fantasy_game/game/config/controls.json')
+        config_path = os.path.join('dark_fantasy_game', 'game', 'config', 'controls.json')
+        self.config_manager = ConfigManager(config_path)
         
         # Player stats
         self.max_health = 100

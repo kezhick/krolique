@@ -30,6 +30,7 @@ from combat.weapons import CombatSystem
 from creatures.ai import CreatureManager
 from audio.system import AudioSystem
 from assets.manager import AssetManager
+from locales.manager import LocalizationManager
 
 class DarkFantasyGame(ShowBase):
     """
@@ -44,6 +45,9 @@ class DarkFantasyGame(ShowBase):
         # Initialize ShowBase
         ShowBase.__init__(self)
         
+        # Initialize localization system
+        self.localization_manager = LocalizationManager()
+
         # Game state
         self.game_running = True
         self.debug_mode = False
@@ -177,10 +181,10 @@ class DarkFantasyGame(ShowBase):
         self.main_menu = MainMenu(self)
 
         # Initialize loading screen
-        self.loading_screen = LoadingScreen(self.render, self.loader)
+        self.loading_screen = LoadingScreen(self, self.render, self.loader)
 
         # Initialize HUD
-        self.hud = GothicHUD(self.combat_system, self.magic_system)
+        self.hud = GothicHUD(self, self.combat_system, self.magic_system)
 
         # Debug text (if debug mode enabled)
         if self.debug_mode:
@@ -420,6 +424,14 @@ class DarkFantasyGame(ShowBase):
             print("Game saved successfully!")
         except Exception as e:
             print(f"Error saving game: {e}")
+
+    def translate(self, key):
+        """Translate a key using the localization manager."""
+        return self.localization_manager.translate(key)
+
+    def set_language(self, lang):
+        """Set the current language for localization."""
+        self.localization_manager.set_language(lang)
         
     def cleanup(self):
         """Cleanup resources before shutting down"""

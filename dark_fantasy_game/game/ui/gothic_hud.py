@@ -15,14 +15,14 @@ class GothicHUD(DirectObject.DirectObject):
     Displays health, mana, spell indicators, and weapon information in medieval style.
     """
     
-    def __init__(self, game_app, combat_system=None, magic_system=None, font=None):
+    def __init__(self, game_app, combat_system, magic_system, font=None):
         DirectObject.DirectObject.__init__(self)
 
         # System references
         self.game_app = game_app
         self.combat_system = combat_system
         self.magic_system = magic_system
-        self.font = self.game_app.asset_manager.get_font("atari")
+        self.font = self.game_app.asset_manager.get_font("atari") if hasattr(self.game_app, 'asset_manager') else None
 
         # HUD state
         self.health = 100
