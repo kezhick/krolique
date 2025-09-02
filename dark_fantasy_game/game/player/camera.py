@@ -6,6 +6,7 @@ Handles camera movement, mouse look, and first-person perspective for the dark f
 from panda3d.core import Vec3, Point3, BitMask32, WindowProperties
 from direct.showbase import DirectObject
 import math
+from config.manager import ConfigManager
 
 class FirstPersonCamera(DirectObject.DirectObject):
     """
@@ -18,6 +19,9 @@ class FirstPersonCamera(DirectObject.DirectObject):
         
         self.camera = camera_node
         self.render = render_node
+        
+        # Load controls from config
+        self.config_manager = ConfigManager('dark_fantasy_game/game/config/controls.json')
         
         # Camera settings
         self.mouse_sensitivity = 0.2
@@ -41,6 +45,9 @@ class FirstPersonCamera(DirectObject.DirectObject):
         # Setup camera
         self.setup_camera()
         
+        # Setup input
+        self.setup_input()
+        
     def setup_camera(self):
         """Initialize camera settings and properties"""
         # Set camera field of view for immersive feel
@@ -56,35 +63,39 @@ class FirstPersonCamera(DirectObject.DirectObject):
             self.center_x = props.getXSize() // 2
             self.center_y = props.getYSize() // 2
             
+    def setup_input(self):
+        """Setup input handling for camera controls"""
+        toggle_mouse_look_key = self.config_manager.get_setting("camera", "toggle_mouse_look")
+        if toggle_mouse_look_key:
+            self.accept(toggle_mouse_look_key, self.toggle_mouse_look)
+            
+    def toggle_mouse_look(self):
+        """Toggle mouse look functionality"""
+        self.mouse_enabled = not self.mouse_enabled
+        
+        props = WindowProperties()
+        if self.mouse_enabled:
+            props.setCursorHidden(True)
+            props.setMouseMode(WindowProperties.M_confined)
+            self.accept("mouse-move", self.on_mouse_move)
+            if base.mouseWatcherNode.hasMouse():
+                base.win.movePointer(0, self.center_x, self.center_y)
+        else:
+            props.setCursorHidden(False)
+            props.setMouseMode(WindowProperties.M_absolute)
+            self.ignore("mouse-move")
+            
+        base.win.requestProperties(props)
+
     def enable_mouse_look(self):
         """Enable mouse look functionality"""
-        self.mouse_enabled = True
-        
-        # Hide mouse cursor and confine to window
-        props = WindowProperties()
-        props.setCursorHidden(True)
-        props.setMouseMode(WindowProperties.M_confined)
-        base.win.requestProperties(props)
-        
-        # Center mouse
-        if base.mouseWatcherNode.hasMouse():
-            base.win.movePointer(0, self.center_x, self.center_y)
-            
-        # Start mouse watching task
-        self.accept("mouse-move", self.on_mouse_move)
+        if not self.mouse_enabled:
+            self.toggle_mouse_look()
         
     def disable_mouse_look(self):
         """Disable mouse look functionality"""
-        self.mouse_enabled = False
-        
-        # Show mouse cursor
-        props = WindowProperties()
-        props.setCursorHidden(False)
-        props.setMouseMode(WindowProperties.M_absolute)
-        base.win.requestProperties(props)
-        
-        # Stop watching mouse
-        self.ignore("mouse-move")
+        if self.mouse_enabled:
+            self.toggle_mouse_look()
         
     def on_mouse_move(self):
         """Handle mouse movement for camera rotation"""

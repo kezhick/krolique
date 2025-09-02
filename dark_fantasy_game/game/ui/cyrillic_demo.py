@@ -17,10 +17,11 @@ class CyrillicDemo(DirectObject.DirectObject):
     A demonstration of the procedural Cyrillic character generation system.
     """
     
-    def __init__(self, game_app):
+    def __init__(self, game_app, font=None):
         DirectObject.DirectObject.__init__(self)
         
         self.game_app = game_app
+        self.font = font
         self.is_active = False
         
         # Demo state
@@ -85,6 +86,9 @@ class CyrillicDemo(DirectObject.DirectObject):
         
     def create_demo_texts(self):
         """Create demo texts showcasing Cyrillic characters"""
+        # Load the font
+        cyrillic_font = self.font or self.game_app.loader.loadFont('assets/fonts/atari.ttf')
+
         # Title
         title_text = OnscreenText(
             text="CYRILLIC FONT DEMO",
@@ -93,7 +97,8 @@ class CyrillicDemo(DirectObject.DirectObject):
             fg=(1.0, 0.9, 0.3, 1),  # Golden yellow
             align=TextNode.ACenter,
             shadow=(0.02, 0.02, 0.05, 1),
-            shadowOffset=(0.003, 0.003)
+            shadowOffset=(0.003, 0.003),
+            font=cyrillic_font
         )
         self.demo_texts.append(title_text)
         
@@ -105,8 +110,10 @@ class CyrillicDemo(DirectObject.DirectObject):
             fg=(0.85, 0.85, 0.9, 1),  # Light gray-blue
             align=TextNode.ACenter,
             shadow=(0.02, 0.02, 0.05, 1),
-            shadowOffset=(0.002, 0.002)
+            shadowOffset=(0.002, 0.002),
+            font=cyrillic_font
         )
+        welcome_text.setEncoding(TextNode.E_utf8)
         self.demo_texts.append(welcome_text)
         
         # Sample Cyrillic characters
@@ -118,8 +125,10 @@ class CyrillicDemo(DirectObject.DirectObject):
             fg=(0.9, 0.9, 1.0, 1),  # Light blue-white
             align=TextNode.ACenter,
             shadow=(0.02, 0.02, 0.05, 1),
-            shadowOffset=(0.002, 0.002)
+            shadowOffset=(0.002, 0.002),
+            font=cyrillic_font
         )
+        sample_text.setEncoding(TextNode.E_utf8)
         self.demo_texts.append(sample_text)
         
         # Lowercase sample
@@ -131,8 +140,10 @@ class CyrillicDemo(DirectObject.DirectObject):
             fg=(0.8, 0.8, 0.85, 1),  # Light gray
             align=TextNode.ACenter,
             shadow=(0.02, 0.02, 0.05, 1),
-            shadowOffset=(0.002, 0.002)
+            shadowOffset=(0.002, 0.002),
+            font=cyrillic_font
         )
+        lowercase_text.setEncoding(TextNode.E_utf8)
         self.demo_texts.append(lowercase_text)
         
         # Instructions

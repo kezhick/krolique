@@ -20,20 +20,21 @@ class MainMenu(DirectObject.DirectObject):
     Provides navigation between different game states.
     """
 
-    def __init__(self, game_app):
+    def __init__(self, game_app, font=None):
         DirectObject.DirectObject.__init__(self)
 
         self.game_app = game_app
+        self.font = self.game_app.asset_manager.get_font("atari")
         self.is_active = False
 
         # Menu state
         self.selected_option = 0
         self.menu_options = [
-            "New Game",
-            "Load Game",
-            "Cyrillic Demo",
-            "Settings",
-            "Exit"
+            "new_game",
+            "load_game",
+            "cyrillic_demo",
+            "settings",
+            "exit"
         ]
 
         # UI elements
@@ -129,12 +130,12 @@ class MainMenu(DirectObject.DirectObject):
         """Create the game title with pixel art styling"""
         # Enhanced title with pixel art feel
         self.title_text = OnscreenText(
-            text="DARK FANTASY",
+            text="title",
             pos=(0, 0.6),
             scale=self.title_scale,
             fg=self.selected_color,
             align=TextNode.ACenter,
-            font=None,  # Use default but styled
+            font=self.font,  # Use default but styled
             shadow=(0.02, 0.02, 0.05, 1),  # Sharper shadow for pixel effect
             shadowOffset=(0.003, 0.003)
         )
@@ -147,24 +148,26 @@ class MainMenu(DirectObject.DirectObject):
 
         # Add subtitle with pixel styling
         self.subtitle_text = OnscreenText(
-            text="The Gothic Realm",
+            text="subtitle",
             pos=(0, 0.45),
             scale=self.option_scale * 0.8,
             fg=(0.9, 0.9, 1.0, 1.0),  # Light blue-white for pixel contrast
             align=TextNode.ACenter,
             shadow=(0.02, 0.02, 0.05, 1),
-            shadowOffset=(0.002, 0.002)
+            shadowOffset=(0.002, 0.002),
+            font=self.font
         )
         
         # Add Russian text to demonstrate Cyrillic font support
         self.russian_text = OnscreenText(
-            text="ДОБРО ПОЖАЛОВАТЬ",
+            text="welcome",
             pos=(0, 0.35),
             scale=self.option_scale * 0.7,
             fg=(1.0, 0.9, 0.3, 1.0),  # Golden color for visibility
             align=TextNode.ACenter,
             shadow=(0.02, 0.02, 0.05, 1),
-            shadowOffset=(0.002, 0.002)
+            shadowOffset=(0.002, 0.002),
+            font=self.font
         )
 
     def create_menu_options(self):
@@ -190,7 +193,8 @@ class MainMenu(DirectObject.DirectObject):
                 fg=text_color,
                 align=TextNode.ACenter,
                 shadow=pixel_shadow_color,
-                shadowOffset=(0.002, 0.002)  # Sharper shadow for pixel effect
+                shadowOffset=(0.002, 0.002),  # Sharper shadow for pixel effect
+                font=self.font
             )
             
             # Apply pixel art styling if asset manager available
@@ -334,14 +338,14 @@ class MainMenu(DirectObject.DirectObject):
 
     def start_new_game(self):
         """Start a new game"""
-        print("Starting new game...")
+        print("starting_new_game")
         self.hide_menu()
         # Start actual gameplay
         self.game_app.start_gameplay()
 
     def load_game(self):
         """Load a saved game"""
-        print("Loading game...")
+        print("loading_game")
         try:
             # Try to load game data from a simple text file
             save_file = "save_game.txt"
@@ -349,35 +353,35 @@ class MainMenu(DirectObject.DirectObject):
                 with open(save_file, 'r') as f:
                     save_data = f.read().strip()
                     if save_data == "game_saved":
-                        print("Game loaded successfully!")
+                        print("game_loaded")
                         self.start_new_game()
                     else:
-                        print("Invalid save file")
+                        print("invalid_save")
                         self.start_new_game()
             else:
-                print("No save file found, starting new game")
+                print("no_save_found")
                 self.start_new_game()
         except Exception as e:
-            print(f"Error loading game: {e}")
+            print(f"error_loading_game: {e}")
             self.start_new_game()
 
     def show_settings(self):
         """Show settings menu"""
-        print("Showing settings...")
+        print("showing_settings")
         # Simple settings display
-        print("=== SETTINGS ===")
-        print("1. Volume: High")
-        print("2. Difficulty: Normal")
-        print("3. Graphics: Medium")
-        print("4. Controls: Default")
-        print("ESC: Return to Main Menu")
-        print("Settings are not fully implemented yet.")
+        print("settings_title")
+        print("volume_high")
+        print("difficulty_normal")
+        print("graphics_medium")
+        print("controls_default")
+        print("return_to_main_menu")
+        print("settings_not_implemented")
         # For now, just show a message and stay in main menu
         self.show_menu()
 
     def exit_game(self):
         """Exit the game"""
-        print("Exiting game...")
+        print("exiting_game")
         self.game_app.exit_game()
 
     def start_animation(self):

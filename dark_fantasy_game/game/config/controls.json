@@ -1,0 +1,23 @@
+{
+    "movement": {
+        "forward": "w",
+        "backward": "s",
+        "left": "a",
+        "right": "d",
+        "sprint": "lshift",
+        "jump": "space"
+    },
+    "actions": {
+        "primary_action": "mouse1",
+        "secondary_action": "mouse3",
+        "interact": "e"
+    },
+    "camera": {
+        "toggle_mouse_look": "tab"
+    },
+    "weapons": {
+        "weapon_1": "1",
+        "weapon_2": "2",
+        "weapon_3": "3"
+    }
+}

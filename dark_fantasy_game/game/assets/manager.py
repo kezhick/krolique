@@ -28,6 +28,7 @@ class AssetManager(DirectObject.DirectObject):
         self.models = {}
         self.textures = {}
         self.sounds = {}
+        self.fonts = {}
         
         # Asset paths
         self.asset_paths = {
@@ -1801,6 +1802,26 @@ class AssetManager(DirectObject.DirectObject):
     def get_sound_path(self, sound_name):
         """Get sound file path by name"""
         return self.sounds.get(sound_name, None)
+
+    def load_fonts(self):
+        """Load custom fonts"""
+        print("Loading custom fonts...")
+        try:
+            font_path = 'dark_fantasy_game/assets/fonts/atari.ttf'
+            self.fonts['atari'] = self.loader.loadFont(font_path)
+            if self.fonts['atari']:
+                print(f"Successfully loaded font: atari from {font_path}")
+                self.fonts['atari'].setPixelsPerUnit(32)
+                self.fonts['atari'].setMinfilter(Texture.FTLinear)
+                self.fonts['atari'].setMagfilter(Texture.FTLinear)
+            else:
+                print(f"Failed to load font: atari from {font_path}. Check path and font file.")
+        except Exception as e:
+            print(f"Error loading font 'atari': {e}")
+
+    def get_font(self, font_name):
+        """Get a font by name"""
+        return self.fonts.get(font_name, None)
         
     def apply_texture_to_node(self, node, texture_name):
         """Apply a texture to a node with sensible defaults and optional normal map"""

@@ -15,12 +15,14 @@ class GothicHUD(DirectObject.DirectObject):
     Displays health, mana, spell indicators, and weapon information in medieval style.
     """
     
-    def __init__(self, combat_system=None, magic_system=None):
+    def __init__(self, game_app, combat_system=None, magic_system=None, font=None):
         DirectObject.DirectObject.__init__(self)
 
         # System references
+        self.game_app = game_app
         self.combat_system = combat_system
         self.magic_system = magic_system
+        self.font = self.game_app.asset_manager.get_font("atari")
 
         # HUD state
         self.health = 100
@@ -78,17 +80,17 @@ class GothicHUD(DirectObject.DirectObject):
             scale=0.06,
             fg=(1, 0.2, 0.2, 1),  # Bright red
             align=TextNode.ACenter,
-            font=None
+            font=self.font
         )
         
         # Health label
         self.health_label = OnscreenText(
-            text="VITA",  # Latin for "life"
+            text=self.game_app.translate("health"),  # Latin for "life"
             pos=(-1.15, -0.75),
             scale=0.04,
             fg=(0.8, 0.6, 0.6, 1),  # Muted red
             align=TextNode.ACenter,
-            font=None
+            font=self.font
         )
         
     def setup_mana_display(self):
@@ -107,17 +109,17 @@ class GothicHUD(DirectObject.DirectObject):
             scale=0.06,
             fg=(0.3, 0.5, 1, 1),  # Bright blue
             align=TextNode.ACenter,
-            font=None
+            font=self.font
         )
         
         # Mana label
         self.mana_label = OnscreenText(
-            text="MANA",
+            text=self.game_app.translate("mana"),
             pos=(-0.95, -0.75),
             scale=0.04,
             fg=(0.6, 0.6, 0.8, 1),  # Muted blue
             align=TextNode.ACenter,
-            font=None
+            font=self.font
         )
         
     def setup_weapon_display(self):
@@ -131,22 +133,22 @@ class GothicHUD(DirectObject.DirectObject):
         
         # Weapon name
         self.weapon_info = OnscreenText(
-            text="Unarmed",
+            text=self.game_app.translate("unarmed"),
             pos=(1.1, -0.85),
             scale=0.05,
             fg=(0.9, 0.8, 0.6, 1),  # Gothic gold
             align=TextNode.ACenter,
-            font=None
+            font=self.font
         )
         
         # Weapon type label
         self.weapon_label = OnscreenText(
-            text="WEAPON",
+            text=self.game_app.translate("weapon"),
             pos=(1.1, -0.75),
             scale=0.03,
             fg=(0.7, 0.6, 0.4, 1),  # Muted gold
             align=TextNode.ACenter,
-            font=None
+            font=self.font
         )
         
     def setup_spell_indicators(self):
@@ -173,7 +175,7 @@ class GothicHUD(DirectObject.DirectObject):
                 scale=0.03,
                 fg=(0.6, 0.4, 0.8, 1),  # Purple
                 align=TextNode.ACenter,
-                font=None
+                font=self.font
             )
             
             self.spell_indicators.append({
@@ -190,29 +192,29 @@ class GothicHUD(DirectObject.DirectObject):
             scale=0.05,
             fg=(0.8, 0.8, 0.8, 0.7),  # Semi-transparent white
             align=TextNode.ACenter,
-            font=None
+            font=self.font
         )
         
     def setup_debug_info(self):
         """Setup debug information display"""
         # FPS counter (top left)
         self.fps_text = OnscreenText(
-            text="FPS: --",
+            text=self.game_app.translate("fps") + "--",
             pos=(-1.3, 0.9),
             scale=0.04,
             fg=(1, 1, 0, 1),  # Yellow
             align=TextNode.ALeft,
-            font=None
+            font=self.font
         )
         
         # Position info
         self.position_text = OnscreenText(
-            text="Pos: (0, 0, 0)",
+            text=self.game_app.translate("position") + "(0, 0, 0)",
             pos=(-1.3, 0.85),
             scale=0.04,
             fg=(0.8, 0.8, 0.8, 1),  # Light gray
             align=TextNode.ALeft,
-            font=None
+            font=self.font
         )
         
     def update_health(self, health):
@@ -291,8 +293,8 @@ class GothicHUD(DirectObject.DirectObject):
             
     def update_debug_info(self, fps, position):
         """Update debug information"""
-        self.fps_text.setText(f"FPS: {fps:.1f}")
-        self.position_text.setText(f"Pos: ({position.x:.1f}, {position.y:.1f}, {position.z:.1f})")
+        self.fps_text.setText(f"{self.game_app.translate('fps')}{fps:.1f}")
+        self.position_text.setText(f"{self.game_app.translate('position')}({position.x:.1f}, {position.y:.1f}, {position.z:.1f})")
         
     def show_damage_indicator(self, damage_amount):
         """Show damage taken indicator"""
@@ -303,7 +305,7 @@ class GothicHUD(DirectObject.DirectObject):
             scale=0.08,
             fg=(1, 0.2, 0.2, 1),  # Bright red
             align=TextNode.ACenter,
-            font=None
+            font=self.font
         )
         
         # Animate the damage text fading out
@@ -339,7 +341,7 @@ class GothicHUD(DirectObject.DirectObject):
             scale=0.08,
             fg=(0.2, 1, 0.2, 1),  # Bright green
             align=TextNode.ACenter,
-            font=None
+            font=self.font
         )
         
         def remove_heal_text():
@@ -355,7 +357,7 @@ class GothicHUD(DirectObject.DirectObject):
             scale=0.06,
             fg=(1, 1, 0.8, 1),  # Light yellow
             align=TextNode.ACenter,
-            font=None
+            font=self.font
         )
         
         def remove_message():

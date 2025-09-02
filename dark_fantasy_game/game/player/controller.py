@@ -9,6 +9,7 @@ from panda3d.core import (
 )
 from direct.showbase import DirectObject
 import math
+from config.manager import ConfigManager
 
 class PlayerController(DirectObject.DirectObject):
     """
@@ -24,6 +25,9 @@ class PlayerController(DirectObject.DirectObject):
         self.render = render_node
         self.magic_system = magic_system
         self.combat_system = combat_system
+        
+        # Load controls from config
+        self.config_manager = ConfigManager('dark_fantasy_game/game/config/controls.json')
         
         # Player stats
         self.max_health = 100
@@ -109,35 +113,39 @@ class PlayerController(DirectObject.DirectObject):
     def setup_input(self):
         """Setup input handling for player movement and actions"""
         # Movement keys
-        self.accept("w", self.set_key, ["forward", True])
-        self.accept("w-up", self.set_key, ["forward", False])
-        self.accept("s", self.set_key, ["backward", True])
-        self.accept("s-up", self.set_key, ["backward", False])
-        self.accept("a", self.set_key, ["left", True])
-        self.accept("a-up", self.set_key, ["left", False])
-        self.accept("d", self.set_key, ["right", True])
-        self.accept("d-up", self.set_key, ["right", False])
-        
+        # Movement keys
+        forward_key = self.config_manager.get_setting("movement", "forward")
+        if forward_key:
+            self.accept(forward_key, self.set_key, ["forward", True])
+            self.accept(forward_key + "-up", self.set_key, ["forward", False])
+
+        backward_key = self.config_manager.get_setting("movement", "backward")
+        if backward_key:
+            self.accept(backward_key, self.set_key, ["backward", True])
+            self.accept(backward_key + "-up", self.set_key, ["backward", False])
+
+        left_key = self.config_manager.get_setting("movement", "left")
+        if left_key:
+            self.accept(left_key, self.set_key, ["left", True])
+            self.accept(left_key + "-up", self.set_key, ["left", False])
+
+        right_key = self.config_manager.get_setting("movement", "right")
+        if right_key:
+            self.accept(right_key, self.set_key, ["right", True])
+            self.accept(right_key + "-up", self.set_key, ["right", False])
+
         # Sprint
-        self.accept("lshift", self.set_key, ["sprint", True])
-        self.accept("lshift-up", self.set_key, ["sprint", False])
-        
+        sprint_key = self.config_manager.get_setting("movement", "sprint")
+        if sprint_key:
+            self.accept(sprint_key, self.set_key, ["sprint", True])
+            self.accept(sprint_key + "-up", self.set_key, ["sprint", False])
+
         # Jump (if needed)
-        self.accept("space", self.set_key, ["jump", True])
-        self.accept("space-up", self.set_key, ["jump", False])
-        
-        # Magic casting
-        self.accept("mouse1", self.cast_primary_spell)
-        self.accept("mouse3", self.cast_secondary_spell)
-        
-        # Weapon switching
-        self.accept("1", self.switch_weapon, [0])
-        self.accept("2", self.switch_weapon, [1])
-        self.accept("3", self.switch_weapon, [2])
-        
-        # Interaction
-        self.accept("e", self.interact)
-        
+        jump_key = self.config_manager.get_setting("movement", "jump")
+        if jump_key:
+            self.accept(jump_key, self.set_key, ["jump", True])
+            self.accept(jump_key + "-up", self.set_key, ["jump", False])
+
     def set_key(self, key, value):
         """Update the key state"""
         if key in self.key_map:
@@ -148,9 +156,15 @@ class PlayerController(DirectObject.DirectObject):
         self.enabled = True
         self.camera_system.enable_mouse_look()
 
-        # Accept mouse events only when controller is enabled
-        self.accept("mouse1", self.cast_primary_spell)
-        self.accept("mouse3", self.cast_secondary_spell)
+        # Accept actions only when controller is enabled
+        self.accept(self.config_manager.get_setting("actions", "primary_action"), self.handle_primary_action)
+        self.accept(self.config_manager.get_setting("actions", "secondary_action"), self.handle_secondary_action)
+        self.accept(self.config_manager.get_setting("actions", "interact"), self.interact)
+
+        # Weapon switching
+        self.accept(self.config_manager.get_setting("weapons", "weapon_1"), self.switch_weapon, [0])
+        self.accept(self.config_manager.get_setting("weapons", "weapon_2"), self.switch_weapon, [1])
+        self.accept(self.config_manager.get_setting("weapons", "weapon_3"), self.switch_weapon, [2])
 
         print("Player controller enabled - use WASD to move, mouse to look")
 
@@ -159,9 +173,13 @@ class PlayerController(DirectObject.DirectObject):
         self.enabled = False
         self.camera_system.disable_mouse_look()
 
-        # Ignore mouse events when controller is disabled
-        self.ignore("mouse1")
-        self.ignore("mouse3")
+        # Ignore actions when controller is disabled
+        self.ignore(self.config_manager.get_setting("actions", "primary_action"))
+        self.ignore(self.config_manager.get_setting("actions", "secondary_action"))
+        self.ignore(self.config_manager.get_setting("actions", "interact"))
+        self.ignore(self.config_manager.get_setting("weapons", "weapon_1"))
+        self.ignore(self.config_manager.get_setting("weapons", "weapon_2"))
+        self.ignore(self.config_manager.get_setting("weapons", "weapon_3"))
 
         # Reset all keys
         for key in self.key_map:
@@ -315,6 +333,37 @@ class PlayerController(DirectObject.DirectObject):
             if self._debug_counter % 60 == 0:  # Print every 60 frames (about once per second)
                 print(f"DEBUG: No ground ray hits - Player Z: {self.position.z}")
             
+    def handle_primary_action(self):
+        """Handle primary action based on equipped weapon."""
+        if not self.enabled:
+            return
+
+        if self.combat_system:
+            active_weapon = self.combat_system.get_active_weapon()
+            if active_weapon:
+                if active_weapon.weapon_type == 'magic':
+                    self.cast_primary_spell()
+                else:
+                    self.combat_system.attack(self.position, self.camera_system.get_forward_vector())
+        else:
+            print("No weapon equipped for primary action.")
+
+    def handle_secondary_action(self):
+        """Handle secondary action based on equipped weapon."""
+        if not self.enabled:
+            return
+            
+        if self.combat_system:
+            active_weapon = self.combat_system.get_active_weapon()
+            if active_weapon:
+                if active_weapon.weapon_type == 'magic':
+                    self.cast_secondary_spell()
+                else:
+                    # block is not a function in combat_system
+                    pass
+        else:
+            print("No weapon equipped for secondary action.")
+
     def cast_primary_spell(self):
         """Cast primary spell (left mouse button)"""
         if self.magic_system:

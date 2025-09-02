@@ -19,11 +19,13 @@ class LoadingScreen(DirectObject.DirectObject):
     Displays during dungeon generation and asset loading.
     """
 
-    def __init__(self, render_node, loader):
+    def __init__(self, game_app, render_node, loader, font=None):
         DirectObject.DirectObject.__init__(self)
 
+        self.game_app = game_app
         self.render = render_node
         self.loader = loader
+        self.font = font
 
         # Loading state
         self.is_active = False
@@ -61,12 +63,12 @@ class LoadingScreen(DirectObject.DirectObject):
 
         # Title text
         self.title_text = OnscreenText(
-            text="DARK FANTASY",
+            text=self.game_app.translate("title"),
             pos=(0, 0.6),
             scale=0.15,
             fg=(0.8, 0.1, 0.2, 1),  # Dark red
             align=TextNode.ACenter,
-            font=None  # Use default font
+            font=self.font
         )
 
         # Loading text
@@ -75,16 +77,18 @@ class LoadingScreen(DirectObject.DirectObject):
             pos=(0, 0.3),
             scale=0.08,
             fg=(0.6, 0.6, 0.8, 1),  # Light blue
-            align=TextNode.ACenter
+            align=TextNode.ACenter,
+            font=self.font
         )
 
         # Progress text
         self.progress_text = OnscreenText(
-            text="0%",
+            text="0" + self.game_app.translate("loading_percent"),
             pos=(0, -0.1),
             scale=0.06,
             fg=(0.7, 0.7, 0.7, 1),  # Light gray
-            align=TextNode.ACenter
+            align=TextNode.ACenter,
+            font=self.font
         )
 
         # Progress bar background
@@ -121,7 +125,8 @@ class LoadingScreen(DirectObject.DirectObject):
                 pos=(x, y),
                 scale=0.1,
                 fg=(0.5, 0.2, 0.8, 0.8),  # Purple
-                align=TextNode.ACenter
+                align=TextNode.ACenter,
+                font=self.font
             )
 
             self.rune_symbols.append({
@@ -161,9 +166,9 @@ class LoadingScreen(DirectObject.DirectObject):
                 'life': random.random() * 10
             })
 
-    def show_loading_screen(self, loading_text="ENTERING THE DARK REALM..."):
+    def show_loading_screen(self, loading_text_key="loading_screen_text"):
         """Show the loading screen"""
-        self.loading_text = loading_text
+        self.loading_text = self.game_app.translate(loading_text_key)
         if self.loading_text_display:
             self.loading_text_display.setText(self.loading_text)
 
@@ -225,7 +230,7 @@ class LoadingScreen(DirectObject.DirectObject):
 
         # Update progress text
         if self.progress_text:
-            self.progress_text.setText(f"{int(self.progress * 100)}%")
+            self.progress_text.setText(f"{int(self.progress * 100)}{self.game_app.translate('loading_percent')}")
 
         # Update progress bar
         if self.progress_bar:
