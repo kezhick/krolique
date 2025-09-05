@@ -2,7 +2,8 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
 plugins {
     alias(libs.plugins.kotlin.jvm) apply false
-    alias(libs.plugins.libgdx) apply false
+    // Use the built-in application plugin for desktop runs
+    id("application") apply false
 }
 
 allprojects {
@@ -20,15 +21,17 @@ allprojects {
 subprojects {
     apply(plugin = "org.jetbrains.kotlin.jvm")
 
+    // Kotlin target
     tasks.withType<KotlinCompile>().configureEach {
         kotlinOptions {
-            jvmTarget = "1.8"
+            jvmTarget = "17"
         }
     }
 }
 
 project(":desktop") {
-    apply(plugin = "com.badlogicgames.gdx.gdx-platform")
+    // Desktop app entrypoint configuration
+    apply(plugin = "application")
 
     dependencies {
         implementation(project(":core"))
@@ -36,6 +39,11 @@ project(":desktop") {
         api(libs.gdx.platform) { classifier = "natives-desktop" }
         api(libs.gdx.freetype.platform) { classifier = "natives-desktop" }
         api(libs.gdx.bullet.platform) { classifier = "natives-desktop" }
+    }
+
+    // Set main class for the application plugin (Gradle 7/8 syntax)
+    extensions.configure<org.gradle.api.plugins.JavaApplication> {
+        mainClass.set("com.yourname.darkfantasy.DesktopLauncherKt")
     }
 }
 
