@@ -1,7 +1,0 @@
-panda3d>=1.10.13
-numpy>=1.21.0
-simplepbr>=0.10
-# Optional performance and utility packages
-psutil>=5.8.0
-# Audio support
-pygame>=2.1.0

@@ -1,1 +1,0 @@
-# Creatures module - handles dark fantasy creature AI and behavior

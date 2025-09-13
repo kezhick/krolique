@@ -1,1 +1,0 @@
-# Magic module - handles spell casting, mana management, and magical effects
