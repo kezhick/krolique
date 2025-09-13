@@ -5,6 +5,8 @@ import com.badlogic.gdx.Gdx
 import com.badlogic.gdx.graphics.GL20
 import com.yourname.darkfantasy.assets.GameAssetManager
 import com.yourname.darkfantasy.config.ConfigManager
+import com.yourname.darkfantasy.graphics.ShaderManager
+import com.yourname.darkfantasy.quests.QuestManager
 import com.yourname.darkfantasy.screens.LoadingScreen
 
 /**
@@ -15,14 +17,20 @@ class DarkFantasyGame : Game() {
 
     lateinit var assetManager: GameAssetManager
     lateinit var configManager: ConfigManager
+    lateinit var shaderManager: ShaderManager
+    lateinit var questManager: QuestManager
 
     override fun create() {
         Gdx.app.log("DarkFantasyGame", "Game instance created.")
 
         assetManager = GameAssetManager()
         configManager = ConfigManager("config/controls.json")
+        shaderManager = ShaderManager()
+        questManager = QuestManager()
 
         assetManager.loadAll()
+        shaderManager.loadShader("default", "shaders/default.vert", "shaders/default.frag")
+        shaderManager.loadShader("phong", "shaders/phong.vert", "shaders/phong.frag")
 
         setScreen(LoadingScreen(this, assetManager))
     }
@@ -41,6 +49,7 @@ class DarkFantasyGame : Game() {
         super.dispose()
         screen?.dispose()
         assetManager.dispose()
+        shaderManager.dispose()
         Gdx.app.log("DarkFantasyGame", "Game instance disposed.")
     }
 }

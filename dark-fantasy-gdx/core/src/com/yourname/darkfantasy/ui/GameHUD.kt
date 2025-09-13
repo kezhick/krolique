@@ -10,12 +10,18 @@ import com.badlogic.gdx.scenes.scene2d.utils.TextureRegionDrawable
 import com.badlogic.gdx.utils.Disposable
 import com.badlogic.gdx.utils.viewport.ScreenViewport
 import com.yourname.darkfantasy.assets.GameAssetManager
+import com.yourname.darkfantasy.inventory.InventorySystem
+import com.yourname.darkfantasy.quests.QuestManager
+import com.yourname.darkfantasy.skills.SkillSystem
 
 class GameHUD : Disposable {
 
     val stage: Stage = Stage(ScreenViewport())
     private val skin: Skin
     private val font: BitmapFont
+    private val inventoryUI: InventoryUI
+    private val questJournalUI: QuestJournalUI
+    private val skillTreeUI: SkillTreeUI
 
     private val healthBar: ProgressBar
     private val manaBar: ProgressBar
@@ -69,6 +75,36 @@ class GameHUD : Disposable {
         table.add(weaponLabel).left().padTop(20f).colspan(2).row()
 
         stage.addActor(table)
+
+        inventoryUI = InventoryUI(stage, skin)
+        questJournalUI = QuestJournalUI(skin)
+        stage.addActor(questJournalUI.window)
+
+        skillTreeUI = SkillTreeUI(stage, skin)
+    }
+
+    fun updateInventory(inventorySystem: InventorySystem) {
+        inventoryUI.update(inventorySystem)
+    }
+
+    fun toggleInventory() {
+        inventoryUI.toggle()
+    }
+
+    fun updateQuests(questManager: QuestManager) {
+        questJournalUI.update(questManager)
+    }
+
+    fun toggleQuestJournal() {
+        questJournalUI.toggle()
+    }
+
+    fun updateSkills(skillSystem: SkillSystem) {
+        skillTreeUI.update(skillSystem)
+    }
+
+    fun toggleSkillTree() {
+        skillTreeUI.toggle()
     }
 
     fun updateHealth(current: Int, max: Int) {

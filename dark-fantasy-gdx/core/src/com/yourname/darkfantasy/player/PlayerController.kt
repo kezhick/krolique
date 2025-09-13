@@ -8,13 +8,19 @@ import com.yourname.darkfantasy.assets.GameAssetManager
 import com.yourname.darkfantasy.audio.AudioManager
 import com.yourname.darkfantasy.combat.CombatSystem
 import com.yourname.darkfantasy.config.ConfigManager
+import com.yourname.darkfantasy.inventory.InventorySystem
+import com.yourname.darkfantasy.skills.SkillSystem
+import com.yourname.darkfantasy.ui.GameHUD
 
 class PlayerController(
     private val configManager: ConfigManager,
-    private val combatSystem: CombatSystem
+    private val combatSystem: CombatSystem,
+    private val gameHud: GameHUD
 ) : InputAdapter() {
 
-    var health = 100
+    val inventory = InventorySystem()
+    val skillSystem = SkillSystem()
+     var health = 100
     var mana = 100
     val position = Vector2(0f, 0f)
     private val velocity = Vector2(0f, 0f)
@@ -30,6 +36,9 @@ class PlayerController(
     private val rightKey: Int
     private val sprintKey: Int
     private val attackKey: Int
+    private val inventoryKey: Int
+    private val questKey: Int
+    private val skillTreeKey: Int
 
     init {
         // Загрузка клавиш из конфига
@@ -39,6 +48,9 @@ class PlayerController(
         rightKey = Input.Keys.valueOf(configManager.getSetting("movement", "right", "D"))
         sprintKey = Input.Keys.valueOf(configManager.getSetting("movement", "sprint", "SHIFT_LEFT"))
         attackKey = Input.Keys.valueOf(configManager.getSetting("actions", "primary_action", "MOUSE_LEFT"))
+        inventoryKey = Input.Keys.valueOf(configManager.getSetting("actions", "inventory", "I"))
+        questKey = Input.Keys.valueOf(configManager.getSetting("actions", "quest_journal", "J"))
+        skillTreeKey = Input.Keys.valueOf(configManager.getSetting("actions", "skill_tree", "K"))
     }
 
     fun setPosition(x: Float, y: Float) {
@@ -88,6 +100,18 @@ class PlayerController(
 
         if (Gdx.input.isKeyJustPressed(attackKey)) {
             combatSystem.handlePlayerAttack(this, creatures)
+        }
+
+        if (Gdx.input.isKeyJustPressed(inventoryKey)) {
+            gameHud.toggleInventory()
+        }
+
+        if (Gdx.input.isKeyJustPressed(questKey)) {
+            gameHud.toggleQuestJournal()
+        }
+
+        if (Gdx.input.isKeyJustPressed(skillTreeKey)) {
+            gameHud.toggleSkillTree()
         }
     }
 }

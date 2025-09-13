@@ -1,4 +1,4 @@
-ывpackage com.yourname.darkfantasy.level
+package com.yourname.darkfantasy.level
 
 import com.badlogic.gdx.graphics.g3d.Environment
 import com.badlogic.gdx.graphics.g3d.ModelBatch

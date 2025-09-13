@@ -6,7 +6,7 @@ import com.yourname.darkfantasy.player.PlayerController
 import kotlin.random.Random
 
 enum class AIState {
-    LURKING, AGGRESSIVE, DEAD
+    LURKING, AGGRESSIVE, PATROLLING, DEAD
 }
 
 enum class CreatureType {
@@ -20,9 +20,11 @@ class Creature(
     val damage: Int,
     private val movementSpeed: Float,
     private val detectionRange: Float,
-    private val attackRange: Float
+    private val attackRange: Float,
+    val patrolPoints: List<Vector2> = emptyList()
 ) {
-    var aiState = AIState.LURKING
+    var aiState = if (patrolPoints.isEmpty()) AIState.LURKING else AIState.PATROLLING
+    private var currentPatrolPointIndex = 0
     private val velocity = Vector2()
 
     fun update(delta: Float, playerController: PlayerController, combatSystem: CombatSystem) {
@@ -35,9 +37,27 @@ class Creature(
                     aiState = AIState.AGGRESSIVE
                 }
             }
+            AIState.PATROLLING -> {
+                if (distanceToPlayer < detectionRange) {
+                    aiState = AIState.AGGRESSIVE
+                    return
+                }
+
+                if (patrolPoints.isNotEmpty()) {
+                    val targetPoint = patrolPoints[currentPatrolPointIndex]
+                    if (position.dst(targetPoint) < 5f) {
+                        currentPatrolPointIndex = (currentPatrolPointIndex + 1) % patrolPoints.size
+                    }
+                    velocity.set(targetPoint).sub(position).nor().scl(movementSpeed * 0.5f) // Move slower when patrolling
+                    position.add(velocity.x * delta, velocity.y * delta)
+                } else {
+                    // Если нет точек патрулирования, просто скрываться
+                    aiState = AIState.LURKING
+                }
+            }
             AIState.AGGRESSIVE -> {
                 if (distanceToPlayer > detectionRange * 1.5f) {
-                    aiState = AIState.LURKING
+                    aiState = if (patrolPoints.isNotEmpty()) AIState.PATROLLING else AIState.LURKING
                     velocity.set(0f, 0f)
                 } else {
                     // Двигаться к игроку
@@ -77,18 +97,19 @@ class CreatureManager(
     private fun spawnInitialCreatures() {
         spawnCreature(
             CreatureType.SKELETON,
-            Vector2(200f, 300f)
+            Vector2(200f, 300f),
+            listOf(Vector2(100f, 100f), Vector2(300f, 100f), Vector2(300f, 400f), Vector2(100f, 400f))
         )
         spawnCreature(
             CreatureType.GHOUL,
-            Vector2(500f, 400f)
+            Vector2(500f, 400f) // This one will remain lurking
         )
     }
 
-    fun spawnCreature(type: CreatureType, position: Vector2) {
+    fun spawnCreature(type: CreatureType, position: Vector2, patrolPoints: List<Vector2> = emptyList()) {
         val creature = when (type) {
-            CreatureType.SKELETON -> Creature(type, position, 50, 10, 80f, 200f, 30f)
-            CreatureType.GHOUL -> Creature(type, position, 35, 15, 120f, 250f, 40f)
+            CreatureType.SKELETON -> Creature(type, position, 50, 10, 80f, 200f, 30f, patrolPoints)
+            CreatureType.GHOUL -> Creature(type, position, 35, 15, 120f, 250f, 40f, patrolPoints)
         }
         creatures.add(creature)
     }
