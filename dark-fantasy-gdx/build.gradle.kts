@@ -2,8 +2,8 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
 plugins {
     alias(libs.plugins.kotlin.jvm) apply false
-    // Use the built-in application plugin for desktop runs
-    id("application") apply false
+    `java-library`
+    application
 }
 
 allprojects {
@@ -48,6 +48,8 @@ project(":desktop") {
 }
 
 project(":core") {
+    apply(plugin = "java-library")
+
     dependencies {
         api(libs.gdx)
         api(libs.gdx.freetype)
